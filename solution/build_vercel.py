@@ -13,6 +13,7 @@ SKIP_DATA = {"inspection_media", "uipath", "mock_pms.json", "demo_inbox.jsonl", 
 WRAPPER = '''"""Vercel entry point. Copies the bundled app to /tmp (the only writable place) and serves it in hosted mode."""
 import os, shutil, sys
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 SRC = Path(__file__).resolve().parent.parent / "app"
 DST = Path("/tmp/leaselock")
@@ -27,12 +28,22 @@ import portal_server  # noqa: E402
 
 
 class handler(portal_server.Handler):
-    pass
+    def parse_request(self):
+        """vercel.json rewrites every path to /api/index?__p=<original path>; put the original path back."""
+        ok = super().parse_request()
+        if ok:
+            u = urlsplit(self.path)
+            q = parse_qsl(u.query, keep_blank_values=True)
+            orig = next((v for k, v in q if k == "__p"), None)
+            if orig is not None:
+                rest = [(k, v) for k, v in q if k != "__p"]
+                self.path = ("/" + orig.lstrip("/")) + ("?" + urlencode(rest) if rest else "")
+        return ok
 '''
 
 VERCEL_JSON = '''{
   "functions": {"api/index.py": {"includeFiles": "app/**", "maxDuration": 30}},
-  "rewrites": [{"source": "/(.*)", "destination": "/api/index"}],
+  "rewrites": [{"source": "/:path*", "destination": "/api/index?__p=/:path*"}],
   "headers": [{"source": "/(.*)", "headers": [
     {"key": "Referrer-Policy", "value": "same-origin"},
     {"key": "Strict-Transport-Security", "value": "max-age=31536000"}]}]

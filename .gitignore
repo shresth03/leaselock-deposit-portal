@@ -30,3 +30,4 @@ solution/data/payouts.json
 solution/data/disputes.json
 solution/data/uipath/results.csv
 solution/data/uipath/screenshots/
+.vercel
