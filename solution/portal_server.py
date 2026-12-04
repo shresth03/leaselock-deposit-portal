@@ -778,8 +778,22 @@ class Handler(BaseHTTPRequestHandler):
     def _host_ok(self):
         host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
         if HOSTED:
-            return bool(PASSCODE) and host in PUBLIC_HOSTS
+            if not PASSCODE:
+                return False
+            if host in PUBLIC_HOSTS:
+                return True
+            # this project's own Vercel addresses: <project>.vercel.app and <project>-<suffix>.vercel.app
+            prod = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "").lower()
+            proj = prod[:-len(".vercel.app")] if prod.endswith(".vercel.app") else ""
+            return bool(proj) and host.endswith(".vercel.app") and (host == prod or host.startswith(proj + "-"))
         return host in ALLOWED_HOSTS
+
+    def _wrong_host(self):
+        """Hosted: send unknown addresses to the main URL instead of a bare error."""
+        prod = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "")
+        if HOSTED and PASSCODE and prod:
+            return self._redirect(f"https://{prod}/")
+        return self._send(403, {"error": "local only"})
 
     def _authed(self):
         if not HOSTED:
@@ -823,7 +837,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self._host_ok():
-            return self._send(403, {"error": "local only"})
+            return self._wrong_host()
         p = self.path.split("?")[0]
         if HOSTED and p == "/login":
             err = '<div class="e">That passcode didn\'t work.</div>' if "e=1" in self.path else ""
