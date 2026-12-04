@@ -1,0 +1,71 @@
+{
+ "case_id": "D90002",
+ "state": "TX",
+ "deposit": 1200,
+ "drafter": "draft_offline",
+ "attempts": [
+  {
+   "attempt": 1,
+   "blocks": [],
+   "warnings": [
+    "TX: clock not started; waiting for the resident's written forwarding address (Tex. Prop. Code \u00a7\u00a7 92.101\u2013.109)"
+   ]
+  }
+ ],
+ "status": "READY_FOR_PM_APPROVAL",
+ "draft": {
+  "deductions": [
+   {
+    "item": "Broken blinds in bedroom, need replacing",
+    "category": "damage",
+    "amount": 85.0,
+    "evidence_ids": [
+     "PH-1",
+     "INV-1"
+    ],
+    "pre_existing": false,
+    "reasoning": "Invoice amount"
+   }
+  ],
+  "excluded_items": [
+   {
+    "item": "Otherwise clean.",
+    "reason": "Normal wear and tear or matches move-in"
+   }
+  ],
+  "resident_message": "Thank you for living with us. We inspected the unit after you moved out and listed each charge below with the photo or invoice behind it. You can dispute any line by replying to this message."
+ },
+ "reason": "All checks passed",
+ "lines": [
+  {
+   "item": "Broken blinds in bedroom, need replacing",
+   "amount": 85.0,
+   "category": "damage",
+   "photos": true,
+   "invoice": true,
+   "pre_existing": false,
+   "evidence_ids": [
+    "PH-1",
+    "INV-1"
+   ],
+   "reasoning": "Invoice amount"
+  }
+ ],
+ "excluded": [
+  {
+   "item": "Otherwise clean.",
+   "reason": "Normal wear and tear or matches move-in"
+  }
+ ],
+ "deduction_total": 85.0,
+ "refund": 1115.0,
+ "balance_owed": 0.0,
+ "due_date": null,
+ "deadline_reason": "TX: clock not started; waiting for the resident's written forwarding address (Tex. Prop. Code \u00a7\u00a7 92.101\u2013.109)",
+ "statute": "Tex. Prop. Code \u00a7\u00a7 92.101\u2013.109",
+ "warnings": [
+  "TX: clock not started; waiting for the resident's written forwarding address (Tex. Prop. Code \u00a7\u00a7 92.101\u2013.109)"
+ ],
+ "resident_message": "Thank you for living with us. We inspected the unit after you moved out and listed each charge below with the photo or invoice behind it. You can dispute any line by replying to this message.",
+ "idempotency_key": "refund-D90002"
+}

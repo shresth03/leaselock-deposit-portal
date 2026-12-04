@@ -1,0 +1,52 @@
+state,cap_months,return_days,return_days_no_deductions,business_days,clock_start,holding_tier,in_state_bank,interest_required,penalty_multiplier,photos_required,docs_required,statute,verify
+AL,1.0,60,60,False,vacate,NONE,False,no,2.0,False,False,Ala. Code § 35-9A-201,False
+AK,2,14,14,False,vacate,TRUST_ACCOUNT,False,no,2.0,False,False,AS 34.03.070,False
+AZ,1.5,14,14,True,tenant_demand,NONE,False,no,2.0,False,False,A.R.S. § 33-1321,False
+AR,2,60,60,False,vacate,NONE,False,no,2.0,False,False,Ark. Code §§ 18-16-303 to -305,False
+CA,1,21,21,False,vacate,NONE,False,no,2.0,True,False,Cal. Civ. Code § 1950.5,False
+CO,,30,30,False,vacate,NONE,False,no,3.0,False,False,C.R.S. § 38-12-103,True
+CT,2,21,21,False,vacate,SEPARATE_ESCROW,True,yes,2.0,False,False,Conn. Gen. Stat. § 47a-21,True
+DE,1,20,20,False,vacate,SEPARATE_ESCROW,False,no,2.0,False,False,25 Del. C. § 5514,False
+DC,1.0,45,45,False,vacate,SEPARATE_ESCROW,True,yes,3.0,False,False,D.C. Mun. Regs. tit. 14 §§ 308–311,False
+FL,,30,15,False,vacate,SEPARATE_ESCROW,True,conditional,1.0,False,False,"Fla. Stat. §§ 83.49, 83.491",False
+GA,,30,30,False,vacate,SEPARATE_ESCROW,False,no,3.0,False,False,O.C.G.A. §§ 44-7-31 to -37,False
+HI,1.0,14,14,False,vacate,NONE,False,no,3.0,False,False,HRS § 521-44,False
+ID,,21,21,False,vacate,NONE,False,no,3.0,False,False,Idaho Code § 6-321,False
+IL,,30,30,False,vacate,NONE,False,conditional,2.0,False,False,"765 ILCS 710, 715; Chicago RLTO 5-12-080",False
+IN,,45,45,False,vacate,NONE,False,no,1.0,False,False,Ind. Code § 32-31-3,False
+IA,2.0,30,30,False,forwarding_address,REGULATED_INSTITUTION,False,no,2.0,False,False,Iowa Code § 562A.12,False
+KS,1,30,30,False,vacate,NONE,False,no,1.5,False,False,K.S.A. 58-2550,False
+KY,,30,30,False,vacate,REGULATED_INSTITUTION,False,no,2.0,False,False,KRS § 383.580,True
+LA,,30,30,False,vacate,NONE,False,no,2.0,False,False,La. R.S. 9:3251,True
+ME,2,30,30,False,vacate,REGULATED_INSTITUTION,False,no,2.0,False,False,14 M.R.S. §§ 6032–6038,False
+MD,1,45,45,False,vacate,SEPARATE_ESCROW,True,yes,3.0,False,False,"Md. Code, Real Prop. § 8-203",True
+MA,1.0,30,30,False,vacate,SEPARATE_ESCROW,True,yes,3.0,False,False,M.G.L. c. 186 § 15B,False
+MI,1.5,30,30,False,vacate,REGULATED_INSTITUTION,False,no,2.0,False,False,MCL §§ 554.601–.616,False
+MN,,21,21,False,vacate,NONE,False,yes,2.0,False,False,Minn. Stat. § 504B.178,False
+MS,,45,45,False,vacate,NONE,False,no,1.0,False,False,Miss. Code § 89-8-21,False
+MO,2.0,30,30,False,vacate,REGULATED_INSTITUTION,False,no,2.0,False,False,RSMo § 535.300,False
+MT,,30,10,False,vacate,NONE,False,no,1.0,False,False,Mont. Code § 70-25-202,False
+NE,1,14,14,False,vacate,NONE,False,no,2.0,False,False,Neb. Rev. Stat. § 76-1416,False
+NV,3.0,30,30,False,vacate,NONE,False,no,2.0,False,False,NRS 118A.242,False
+NH,1,30,30,False,vacate,TRUST_ACCOUNT,True,conditional,2.0,False,False,RSA 540-A:6–7,False
+NJ,1.5,30,30,False,vacate,SEPARATE_ESCROW,True,yes,2.0,False,False,N.J.S.A. 46:8-19 to -26,False
+NM,,30,30,False,vacate,NONE,False,conditional,1.0,False,False,NMSA § 47-8-18,False
+NY,1.0,14,14,False,vacate,SEPARATE_ESCROW,True,conditional,2.0,False,False,"N.Y. Gen. Oblig. Law §§ 7-103, 7-108",False
+NC,2,30,30,False,vacate,SEPARATE_ESCROW,True,no,1.0,False,False,N.C.G.S. §§ 42-50 to -56,False
+ND,1,30,30,False,vacate,SEPARATE_ESCROW,False,yes,3.0,False,False,N.D.C.C. § 47-16-07.1,False
+OH,,30,30,False,vacate,NONE,False,conditional,2.0,False,False,ORC § 5321.16,False
+OK,,45,45,False,tenant_demand,SEPARATE_ESCROW,True,no,2.0,False,False,41 Okla. Stat. § 115,False
+OR,,31,31,False,vacate,NONE,False,no,2.0,False,False,ORS § 90.300,False
+PA,2,30,30,False,vacate,SEPARATE_ESCROW,False,conditional,2.0,False,False,68 P.S. §§ 250.511a–.512,False
+RI,1,20,20,False,forwarding_address,NONE,False,no,2.0,False,False,R.I.G.L. § 34-18-19,False
+SC,,30,30,False,tenant_demand,NONE,False,no,3.0,False,False,S.C. Code § 27-40-410,False
+SD,1,21,21,False,vacate,NONE,False,no,1.0,False,False,"SDCL §§ 43-32-6.1, 43-32-24",True
+TN,,,,False,vacate,REGULATED_INSTITUTION,False,no,1.0,False,False,T.C.A. § 66-28-301,True
+TX,,30,30,False,forwarding_address,NONE,False,no,3.0,False,False,Tex. Prop. Code §§ 92.101–.109,False
+UT,,30,30,False,vacate,NONE,False,no,1.0,False,False,Utah Code § 57-17-3,False
+VT,,14,14,False,vacate,NONE,False,no,2.0,False,False,9 V.S.A. § 4461,False
+VA,2.0,45,45,False,vacate,NONE,False,no,1.0,False,False,"Va. Code §§ 55.1-1206, 55.1-1226",False
+WA,,30,30,False,vacate,TRUST_ACCOUNT,True,no,2.0,False,True,RCW 59.18.260–.280,False
+WV,,45,45,False,vacate,NONE,False,no,1.5,False,False,W. Va. Code § 37-6A-1 to -6,True
+WI,,21,21,False,vacate,NONE,False,no,2.0,False,False,Wis. Stat. § 704.28; ATCP 134.06,False
+WY,,30,30,False,vacate,NONE,False,no,1.0,False,False,Wyo. Stat. § 1-21-1208,False

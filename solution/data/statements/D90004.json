@@ -1,0 +1,107 @@
+{
+ "case_id": "D90004",
+ "state": "WA",
+ "deposit": 1000,
+ "drafter": "draft_offline",
+ "attempts": [
+  {
+   "attempt": 1,
+   "blocks": [],
+   "warnings": [
+    "Deductions exceed deposit by $1,990.00: refund $0, bill the balance separately"
+   ]
+  }
+ ],
+ "status": "READY_FOR_PM_APPROVAL",
+ "draft": {
+  "deductions": [
+   {
+    "item": "Pet urine damage to carpet in two rooms, carpet and pad must be replaced",
+    "category": "damage",
+    "amount": 950.0,
+    "evidence_ids": [
+     "PH-1",
+     "INV-1"
+    ],
+    "pre_existing": false,
+    "reasoning": "Invoice amount"
+   },
+   {
+    "item": "Large hole in closet door",
+    "category": "damage",
+    "amount": 240.0,
+    "evidence_ids": [
+     "PH-2",
+     "INV-2"
+    ],
+    "pre_existing": false,
+    "reasoning": "Invoice amount"
+   },
+   {
+    "item": "Final month rent of $1,800 was not paid",
+    "category": "unpaid_rent",
+    "amount": 1800.0,
+    "evidence_ids": [
+     "LEDGER-1"
+    ],
+    "pre_existing": false,
+    "reasoning": "Invoice amount"
+   }
+  ],
+  "excluded_items": [],
+  "resident_message": "Thank you for living with us. We inspected the unit after you moved out and listed each charge below with the photo or invoice behind it. You can dispute any line by replying to this message."
+ },
+ "reason": "All checks passed",
+ "lines": [
+  {
+   "item": "Pet urine damage to carpet in two rooms, carpet and pad must be replaced",
+   "amount": 950.0,
+   "category": "damage",
+   "photos": true,
+   "invoice": true,
+   "pre_existing": false,
+   "evidence_ids": [
+    "PH-1",
+    "INV-1"
+   ],
+   "reasoning": "Invoice amount"
+  },
+  {
+   "item": "Large hole in closet door",
+   "amount": 240.0,
+   "category": "damage",
+   "photos": true,
+   "invoice": true,
+   "pre_existing": false,
+   "evidence_ids": [
+    "PH-2",
+    "INV-2"
+   ],
+   "reasoning": "Invoice amount"
+  },
+  {
+   "item": "Final month rent of $1,800 was not paid",
+   "amount": 1800.0,
+   "category": "rent",
+   "photos": false,
+   "invoice": true,
+   "pre_existing": false,
+   "evidence_ids": [
+    "LEDGER-1"
+   ],
+   "reasoning": "Invoice amount"
+  }
+ ],
+ "excluded": [],
+ "deduction_total": 2990.0,
+ "refund": 0.0,
+ "balance_owed": 1990.0,
+ "due_date": "2026-12-28",
+ "deadline_reason": "WA: 30 days after move-out -> due 2026-12-28 (RCW 59.18.260\u2013.280)",
+ "statute": "RCW 59.18.260\u2013.280",
+ "warnings": [
+  "Deductions exceed deposit by $1,990.00: refund $0, bill the balance separately"
+ ],
+ "resident_message": "Thank you for living with us. We inspected the unit after you moved out and listed each charge below with the photo or invoice behind it. You can dispute any line by replying to this message.",
+ "idempotency_key": "refund-D90004"
+}

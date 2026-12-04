@@ -1,0 +1,32 @@
+# Only code, research data and the deploy bundle go in the repo.
+/team-discussions/
+/meeting-notes-*.md
+/Hackathon_JudgingSheet*.docx
+/*.pdf
+/*.md
+!/README.md
+/*.html
+.portal-passcode
+.DS_Store
+.env*
+__pycache__/
+*.pyc
+.venv/
+.vercel/
+
+# runtime state (the app recreates these; "Reset demo data" deletes them)
+solution/data/inspection_media/
+solution/data/alert_state.json
+solution/data/audit_log.csv
+solution/data/demo_inbox.jsonl
+solution/data/inspections.json
+solution/data/mock_pms.json
+solution/data/move_in_state.json
+solution/data/offline_stripe.json
+solution/data/approvals.json
+solution/data/case_overrides.json
+solution/data/workflow.json
+solution/data/payouts.json
+solution/data/disputes.json
+solution/data/uipath/results.csv
+solution/data/uipath/screenshots/

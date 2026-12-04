@@ -1,0 +1,30 @@
+{
+ "FL": {
+  "state": "FL",
+  "statute": "Fla. Stat. \u00a7 83.49",
+  "url": "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0000-0099/0083/Sections/0083.49.html",
+  "last_checked": "2026-12-03",
+  "last_error": null
+ },
+ "WA": {
+  "state": "WA",
+  "statute": "RCW 59.18.260",
+  "url": "https://app.leg.wa.gov/RCW/default.aspx?cite=59.18.260",
+  "last_checked": "2026-12-03",
+  "last_error": null
+ },
+ "MA": {
+  "state": "MA",
+  "statute": "M.G.L. c. 186 \u00a7 15B",
+  "url": "https://malegislature.gov/Laws/GeneralLaws/PartII/TitleI/Chapter186/Section15B",
+  "last_checked": "2026-12-03",
+  "last_error": null
+ },
+ "AZ": {
+  "state": "AZ",
+  "statute": "A.R.S. \u00a7 33-1321",
+  "url": "https://www.azleg.gov/ars/33/01321.htm",
+  "last_checked": "2026-12-03",
+  "last_error": null
+ }
+}

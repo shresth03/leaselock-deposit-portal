@@ -1,0 +1,296 @@
+{
+ "name": "LeaseLock deposit alerts",
+ "nodes": [
+  {
+   "id": "0bbc0e5d-d674-4e30-90e3-8569a1ec8caa",
+   "name": "Daily 8 AM",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "days",
+       "triggerAtHour": 8
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "6384c32c-3246-45f7-9232-fed2e692f074",
+   "name": "Run now",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "d8449d29-3cac-48ab-b11b-6f51a72fb872",
+   "name": "Alert settings",
+   "type": "n8n-nodes-base.set",
+   "typeVersion": 3.4,
+   "position": [
+    240,
+    100
+   ],
+   "parameters": {
+    "assignments": {
+     "assignments": [
+      {
+       "id": "f9a90d56-a0f7-486e-97c3-81a7879613ec",
+       "name": "alerts_url",
+       "value": "http://127.0.0.1:8765/alerts/run",
+       "type": "string"
+      },
+      {
+       "id": "7456dce7-ecf4-4703-a8a3-8e599c5f6a8d",
+       "name": "webhook_url",
+       "value": "http://127.0.0.1:8765/demo-inbox",
+       "type": "string"
+      },
+      {
+       "id": "3b86622b-15e3-4df2-b136-72fc5164d6bb",
+       "name": "only_new",
+       "value": true,
+       "type": "boolean"
+      }
+     ]
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "6dbad5b3-1c9e-464e-9262-934446c386de",
+   "name": "Get alerts",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    480,
+    100
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $json.alerts_url }}",
+    "options": {
+     "timeout": 120000
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000,
+   "onError": "continueErrorOutput"
+  },
+  {
+   "id": "17d3236d-f0a5-46c4-85c8-e33ee4bf87de",
+   "name": "Build message",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// Turns the alerts report into one chat message. Critical alerts repeat every run until fixed;\n// others are sent once (the Python side tracks which ids were already delivered).\n// Only case ids, amounts and actions are included - no resident names, emails or addresses.\nconst r = $input.first().json;\nconst cfg = $('Alert settings').first().json;\nconst icon = { critical: '🔴', high: '🟠', medium: '🟡', info: 'ℹ️' };\nconst list = (r.alerts || []).filter(a => !cfg.only_new || a.is_new || a.severity === 'critical');\nif (list.length === 0) return [{ json: { count: 0, critical: 0, text: '' } }];\nconst c = r.counts || {};\nconst lines = list.slice(0, 25).map(a =>\n  `${icon[a.severity] || '•'} *${a.title}*${a.is_new ? ' (new)' : ''}\\n      → ${a.action}` +\n  (a.exposure ? `  ·  exposure up to $${Number(a.exposure).toLocaleString('en-US')}` : ''));\nconst more = list.length > 25 ? `\\n…and ${list.length - 25} more (see the approval screen)` : '';\nconst text = `*Deposit alerts · ${r.today}*  ${c.critical || 0} critical · ${c.high || 0} high · ${c.medium || 0} medium · ${c.info || 0} info\\n\\n` +\n  lines.join('\\n') + more;\nreturn [{ json: { count: list.length, critical: list.filter(a => a.severity === 'critical').length, text } }];"
+   }
+  },
+  {
+   "id": "dd8b8fed-60da-4f75-84be-6e326df53ab7",
+   "name": "Service down message",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    220
+   ],
+   "parameters": {
+    "jsCode": "// The alerts service failed or is down: say so instead of sending nothing.\nconst err = $input.first().json.error;\nconst msg = (err && (err.message || err.description)) || 'unknown error';\nreturn [{ json: { count: 1, critical: 1, text: `🚨 *Deposit alerts could not run.* The alerts service returned an error or is down: ${String(msg).slice(0, 200)}\\nStart it with: python alerts_server.py` } }];"
+   }
+  },
+  {
+   "id": "bca3de88-62ac-4ede-8945-a1ea513a3a6b",
+   "name": "Anything to send?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    960,
+    100
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "strict",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "9c7a283f-b96d-4175-9904-b80a166d1fd9",
+       "leftValue": "={{ $json.count }}",
+       "rightValue": 0,
+       "operator": {
+        "type": "number",
+        "operation": "gt"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "af6c28c3-a715-4d79-93e7-87c6e5dc121f",
+   "name": "Send to Slack / webhook",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Alert settings').first().json.webhook_url }}",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+    "options": {}
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000
+  },
+  {
+   "id": "093b2b7f-e028-48b7-95bc-1f91703ec557",
+   "name": "Nothing new",
+   "type": "n8n-nodes-base.noOp",
+   "typeVersion": 1,
+   "position": [
+    1200,
+    220
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "702e3b81-a53e-4a54-a27a-add76b35753f",
+   "name": "Setup",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    -320
+   ],
+   "parameters": {
+    "width": 640,
+    "height": 280,
+    "content": "## Deposit alerts\n1. Start the alerts service: `python alerts_server.py` (in `leaselock/solution`). It listens on 127.0.0.1 only.\n2. **Alert settings** → `webhook_url`: the default is a local demo inbox (`GET http://127.0.0.1:8765/demo-inbox`). Paste a Slack incoming-webhook URL only when you want real messages. Messages contain case ids, amounts and actions, no resident names or contact details.\n3. Click **Run now** to test, then activate for the daily 8 AM run (imported inactive).\n\nDetection logic is in Python (`alerts.py`, tested by `eval.py`). Alerts never move money. Critical alerts repeat daily until fixed; others are sent once. If the service is down you get a 🚨 message, not silence."
+   }
+  }
+ ],
+ "connections": {
+  "Daily 8 AM": {
+   "main": [
+    [
+     {
+      "node": "Alert settings",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run now": {
+   "main": [
+    [
+     {
+      "node": "Alert settings",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Alert settings": {
+   "main": [
+    [
+     {
+      "node": "Get alerts",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Get alerts": {
+   "main": [
+    [
+     {
+      "node": "Build message",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Service down message",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Build message": {
+   "main": [
+    [
+     {
+      "node": "Anything to send?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Service down message": {
+   "main": [
+    [
+     {
+      "node": "Anything to send?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Anything to send?": {
+   "main": [
+    [
+     {
+      "node": "Send to Slack / webhook",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Nothing new",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "active": false,
+ "settings": {
+  "executionOrder": "v1"
+ },
+ "pinData": {}
+}

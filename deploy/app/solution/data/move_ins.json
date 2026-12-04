@@ -1,0 +1,12 @@
+{
+ "_note": "Sample upcoming move-ins (fictional residents). zero_fee is a sample monthly price for the zero-deposit option, not a real quote. start: the state each one begins in for the demo.",
+ "lease_months": 12,
+ "move_ins": [
+  {"id": "M1001", "resident": "Jordan Reyes",  "email_hint": "j•••@example.com", "unit": "1204", "property": "Lone Star Living",  "city": "Richardson, TX", "state": "TX", "move_in": "2026-12-14", "rent": 1450, "deposit": 500,  "zero_fee": 29, "start": "invited", "invited": "2026-11-30"},
+  {"id": "M1002", "resident": "Priya Nair",    "email_hint": "p•••@example.com", "unit": "0312", "property": "Lone Star Living",  "city": "Richardson, TX", "state": "TX", "move_in": "2026-12-15", "rent": 1300, "deposit": 500,  "zero_fee": 29, "start": "zero"},
+  {"id": "M1003", "resident": "Alex Moreno",   "email_hint": "a•••@example.com", "unit": "2208", "property": "Summit Apartments", "city": "Denver, CO",     "state": "CO", "move_in": "2026-12-18", "rent": 1900, "deposit": 750,  "zero_fee": 39, "start": "paid_card"},
+  {"id": "M1004", "resident": "Hana Sato",     "email_hint": "h•••@example.com", "unit": "1105", "property": "Bayview Homes",     "city": "Oakland, CA",    "state": "CA", "move_in": "2026-12-20", "rent": 2400, "deposit": 1000, "zero_fee": 49, "start": "invited", "invited": "2026-11-28"},
+  {"id": "M1005", "resident": "Marcus Webb",   "email_hint": "m•••@example.com", "unit": "0807", "property": "Summit Apartments", "city": "Tacoma, WA",     "state": "WA", "move_in": "2026-12-21", "rent": 1700, "deposit": 1000, "zero_fee": 49, "start": "returned"},
+  {"id": "M1006", "resident": "Elena Petrova", "email_hint": "e•••@example.com", "unit": "1510", "property": "Bayview Homes",     "city": "Brooklyn, NY",   "state": "NY", "move_in": "2026-12-28", "rent": 3100, "deposit": 3100, "zero_fee": 89, "start": "clearing"}
+ ]
+}

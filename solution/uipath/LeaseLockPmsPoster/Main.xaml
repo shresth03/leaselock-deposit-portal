@@ -1,0 +1,139 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Main"
+ xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+ xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+ xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
+ xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+ xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+ xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib"
+ xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+ xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common"
+ xmlns:ui="http://schemas.uipath.com/workflow/activities"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System</x:String><x:String>System.Collections.Generic</x:String><x:String>System.Data</x:String>
+      <x:String>System.Globalization</x:String><x:String>System.IO</x:String><x:String>System.Linq</x:String>
+      <x:String>System.Text.RegularExpressions</x:String><x:String>UiPath.Core</x:String><x:String>UiPath.Core.Activities</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference><AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference><AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.Text.RegularExpressions</AssemblyReference><AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference><AssemblyReference>UiPath.UiAutomation.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Excel.Activities</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="LeaseLock PMS poster: post queue rows into the property-management system">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Default="http://127.0.0.1:8770" Name="baseUrl" />
+      <Variable x:TypeArguments="x:String" Default="..\..\data\uipath\queue.csv" Name="queueFile" />
+      <Variable x:TypeArguments="x:String" Default="..\..\data\uipath\results.csv" Name="resultsFile" />
+      <Variable x:TypeArguments="x:String" Default="..\..\data\uipath\screenshots" Name="shotDir" />
+      <Variable x:TypeArguments="sd:DataTable" Name="queue" />
+      <Variable x:TypeArguments="x:String" Name="validationError" />
+      <Variable x:TypeArguments="x:Double" Name="amount" />
+      <Variable x:TypeArguments="x:Boolean" Name="leaseFound" />
+      <Variable x:TypeArguments="x:Boolean" Name="alreadyPosted" />
+      <Variable x:TypeArguments="x:String" Name="resultText" />
+      <Variable x:TypeArguments="ui:Image" Name="shot" />
+    </Sequence.Variables>
+    <ui:LogMessage DisplayName="Log start" Level="Info" Message='["Starting. Queue: " + queueFile + " PMS: " + baseUrl]' />
+    <ui:CreateDirectory DisplayName="Make screenshots folder" Path="[shotDir]" />
+    <ui:ReadCsvFile DisplayName="Read work queue" DataTable="[queue]" Delimitator="Comma" Encoding="{x:Null}" FilePath="[queueFile]" IncludeColumnNames="True" />
+    <ui:WriteTextFile DisplayName="Start results file (header)" Encoding="{x:Null}" FileName="[resultsFile]" Text="QueueId,Status,Detail" />
+    <ui:OpenBrowser DisplayName="Open PMS in Chrome" BrowserType="Chrome" Hidden="{x:Null}" NewSession="{x:Null}" Private="{x:Null}" UiBrowser="{x:Null}" Url="[baseUrl]">
+      <ui:OpenBrowser.Body>
+        <ActivityAction x:TypeArguments="x:Object">
+          <ActivityAction.Argument><DelegateInArgument x:TypeArguments="x:Object" Name="ContextTarget" /></ActivityAction.Argument>
+          <Sequence DisplayName="Do">
+            <ui:ForEachRow DisplayName="For each queue row" ColumnNames="{x:Null}" CurrentIndex="{x:Null}" DataTable="[queue]">
+              <ui:ForEachRow.Body>
+                <ActivityAction x:TypeArguments="sd:DataRow">
+                  <ActivityAction.Argument><DelegateInArgument x:TypeArguments="sd:DataRow" Name="row" /></ActivityAction.Argument>
+                  <TryCatch DisplayName="One row: a failure never stops the run">
+                    <TryCatch.Try>
+<Sequence DisplayName="Process one queue row">
+  <Assign DisplayName="Validate row in code (before touching the screen)"><Assign.To><OutArgument x:TypeArguments="x:String">[validationError]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:String">[If(Not Regex.IsMatch(row("LeaseId").ToString, "^D\d{5}$"), "Lease id format invalid", If(Not {"Deposit received", "Deposit refund", "Deduction to owner"}.Contains(row("EntryType").ToString), "Unknown entry type", If(Not Double.TryParse(row("Amount").ToString, NumberStyles.Number, CultureInfo.InvariantCulture, CDbl(0)), "Amount is not a number", If(Double.Parse(row("Amount").ToString, CultureInfo.InvariantCulture) &lt;= 0, "Amount must be positive", If(Not DateTime.TryParseExact(row("Date").ToString, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, New DateTime()), "Date is not YYYY-MM-DD", "")))))]</InArgument></Assign.Value></Assign>
+  <If DisplayName="Row valid?" Condition='[validationError &lt;&gt; ""]'>
+    <If.Then>
+      <Sequence DisplayName="Business exception: bad data"><ui:AppendLine DisplayName="Write result: BusinessException" Encoding="{x:Null}" FileName="[resultsFile]" Text='[row("QueueId").ToString + ",BusinessException," + (validationError).Replace(",", ";").Replace(vbCr, " ").Replace(vbLf, " ")]' /><ui:LogMessage DisplayName="Log BusinessException" Level="Info" Message='["{0} BusinessException: ".Replace("{0}", row("QueueId").ToString) + (validationError)]' /></Sequence>
+    </If.Then>
+    <If.Else>
+      <Sequence DisplayName="Post to PMS">
+        <Assign DisplayName="Parse amount (already validated)"><Assign.To><OutArgument x:TypeArguments="x:Double">[amount]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:Double">[Double.Parse(row("Amount").ToString, CultureInfo.InvariantCulture)]</InArgument></Assign.Value></Assign>
+        <ui:NavigateTo DisplayName="Open lease ledger" Url='[baseUrl + "/ledger?lease=" + Uri.EscapeDataString(row("LeaseId").ToString)]' />
+        <ui:ElementExists DisplayName="Lease found?" Exists="[leaseFound]">
+          <ui:ElementExists.Target><ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&quot;&lt;webctrl id='leaseTitle' tag='H1' /&gt;&quot;" WaitForReady="COMPLETE" TimeoutMS="5000" /></ui:ElementExists.Target>
+        </ui:ElementExists>
+        <If DisplayName="Lease exists in PMS?" Condition="[Not leaseFound]">
+          <If.Then>
+            <Sequence DisplayName="Business exception: lease not found"><ui:TakeScreenshot DisplayName="Take screenshot" Screenshot="[shot]" WaitBefore="{x:Null}" /><ui:SaveImage DisplayName="Save screenshot" FileName='[IO.Path.Combine(shotDir, row("QueueId").ToString + ".png")]' Image="[shot]" /><ui:AppendLine DisplayName="Write result: BusinessException" Encoding="{x:Null}" FileName="[resultsFile]" Text='[row("QueueId").ToString + ",BusinessException," + ("Lease " + row("LeaseId").ToString + " not found in PMS").Replace(",", ";").Replace(vbCr, " ").Replace(vbLf, " ")]' /><ui:LogMessage DisplayName="Log BusinessException" Level="Info" Message='["{0} BusinessException: ".Replace("{0}", row("QueueId").ToString) + ("Lease " + row("LeaseId").ToString + " not found in PMS")]' /></Sequence>
+          </If.Then>
+          <If.Else>
+            <Sequence DisplayName="Check, fill, post, verify">
+              <ui:ElementExists DisplayName="Already posted? (ledger row ref-...)" Exists="[alreadyPosted]">
+                <ui:ElementExists.Target><ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&quot;&lt;webctrl id='ref-&quot; + row(&quot;Reference&quot;).ToString + &quot;' tag='TR' /&gt;&quot;" WaitForReady="COMPLETE" TimeoutMS="2000" /></ui:ElementExists.Target>
+              </ui:ElementExists>
+              <If DisplayName="Duplicate?" Condition="[alreadyPosted]">
+                <If.Then>
+                  <Sequence DisplayName="Skip duplicate (never post twice)"><ui:AppendLine DisplayName="Write result: SkippedDuplicate" Encoding="{x:Null}" FileName="[resultsFile]" Text='[row("QueueId").ToString + ",SkippedDuplicate," + (row("Reference").ToString + " already on ledger").Replace(",", ";").Replace(vbCr, " ").Replace(vbLf, " ")]' /><ui:LogMessage DisplayName="Log SkippedDuplicate" Level="Info" Message='["{0} SkippedDuplicate: ".Replace("{0}", row("QueueId").ToString) + (row("Reference").ToString + " already on ledger")]' /></Sequence>
+                </If.Then>
+                <If.Else>
+                  <Sequence DisplayName="Fill and post the form">
+                    <ui:SelectItem DisplayName="Select entry type" Item='[row("EntryType").ToString]'>
+                      <ui:SelectItem.Items><scg:List x:TypeArguments="x:String" Capacity="3"><x:String>Deposit received</x:String><x:String>Deposit refund</x:String><x:String>Deduction to owner</x:String></scg:List></ui:SelectItem.Items>
+                      <ui:SelectItem.Target><ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&quot;&lt;webctrl id='entryType' tag='SELECT' /&gt;&quot;" WaitForReady="COMPLETE" /></ui:SelectItem.Target>
+                    </ui:SelectItem>
+                    <ui:TypeInto DisplayName="Type amount" EmptyField="True" SimulateType="True" Text='[amount.ToString("0.00", CultureInfo.InvariantCulture)]'><ui:TypeInto.Target><ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&quot;&lt;webctrl id='amount' tag='INPUT' /&gt;&quot;" WaitForReady="COMPLETE" /></ui:TypeInto.Target></ui:TypeInto>
+                    <ui:TypeInto DisplayName="Type date" EmptyField="True" SimulateType="True" Text='[row("Date").ToString]'><ui:TypeInto.Target><ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&quot;&lt;webctrl id='date' tag='INPUT' /&gt;&quot;" WaitForReady="COMPLETE" /></ui:TypeInto.Target></ui:TypeInto>
+                    <ui:TypeInto DisplayName="Type reference" EmptyField="True" SimulateType="True" Text='[row("Reference").ToString]'><ui:TypeInto.Target><ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&quot;&lt;webctrl id='reference' tag='INPUT' /&gt;&quot;" WaitForReady="COMPLETE" /></ui:TypeInto.Target></ui:TypeInto>
+                    <ui:TypeInto DisplayName="Type memo" EmptyField="True" SimulateType="True" Text='[row("Memo").ToString]'><ui:TypeInto.Target><ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&quot;&lt;webctrl id='memo' tag='INPUT' /&gt;&quot;" WaitForReady="COMPLETE" /></ui:TypeInto.Target></ui:TypeInto>
+                    <ui:Click DisplayName="Click Post" ClickType="CLICK_SINGLE" MouseButton="BTN_LEFT" SimulateClick="True" KeyModifiers="None">
+                      <ui:Click.Target><ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&quot;&lt;webctrl id='btnPost' tag='BUTTON' /&gt;&quot;" WaitForReady="COMPLETE" /></ui:Click.Target>
+                    </ui:Click>
+                    <ui:GetValue DisplayName="Read result message" Value="[resultText]">
+                      <ui:GetValue.Target><ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&quot;&lt;webctrl id='result' tag='DIV' /&gt;&quot;" WaitForReady="COMPLETE" TimeoutMS="10000" /></ui:GetValue.Target>
+                    </ui:GetValue>
+                    <If DisplayName="PMS confirmed?" Condition='[resultText.Trim.StartsWith("Posted")]'>
+                      <If.Then><Sequence DisplayName="Posted"><ui:AppendLine DisplayName="Write result: Posted" Encoding="{x:Null}" FileName="[resultsFile]" Text='[row("QueueId").ToString + ",Posted," + (resultText.Trim).Replace(",", ";").Replace(vbCr, " ").Replace(vbLf, " ")]' /><ui:LogMessage DisplayName="Log Posted" Level="Info" Message='["{0} Posted: ".Replace("{0}", row("QueueId").ToString) + (resultText.Trim)]' /></Sequence></If.Then>
+                      <If.Else><Sequence DisplayName="PMS rejected the entry"><ui:TakeScreenshot DisplayName="Take screenshot" Screenshot="[shot]" WaitBefore="{x:Null}" /><ui:SaveImage DisplayName="Save screenshot" FileName='[IO.Path.Combine(shotDir, row("QueueId").ToString + ".png")]' Image="[shot]" /><ui:AppendLine DisplayName="Write result: BusinessException" Encoding="{x:Null}" FileName="[resultsFile]" Text='[row("QueueId").ToString + ",BusinessException," + (resultText.Trim).Replace(",", ";").Replace(vbCr, " ").Replace(vbLf, " ")]' /><ui:LogMessage DisplayName="Log BusinessException" Level="Info" Message='["{0} BusinessException: ".Replace("{0}", row("QueueId").ToString) + (resultText.Trim)]' /></Sequence></If.Else>
+                    </If>
+                  </Sequence>
+                </If.Else>
+              </If>
+            </Sequence>
+          </If.Else>
+        </If>
+      </Sequence>
+    </If.Else>
+  </If>
+</Sequence>
+                    </TryCatch.Try>
+                    <TryCatch.Catches>
+                      <Catch x:TypeArguments="s:Exception">
+                        <ActivityAction x:TypeArguments="s:Exception">
+                          <ActivityAction.Argument><DelegateInArgument x:TypeArguments="s:Exception" Name="exception" /></ActivityAction.Argument>
+                          <Sequence DisplayName="System exception: screenshot, record, continue">
+                            <TryCatch DisplayName="Screenshot (best effort)">
+                              <TryCatch.Try><Sequence><ui:TakeScreenshot DisplayName="Take screenshot" Screenshot="[shot]" WaitBefore="{x:Null}" /><ui:SaveImage DisplayName="Save screenshot" FileName='[IO.Path.Combine(shotDir, row("QueueId").ToString + ".png")]' Image="[shot]" /></Sequence></TryCatch.Try>
+                              <TryCatch.Catches><Catch x:TypeArguments="s:Exception"><ActivityAction x:TypeArguments="s:Exception"><ActivityAction.Argument><DelegateInArgument x:TypeArguments="s:Exception" Name="shotError" /></ActivityAction.Argument><Sequence /></ActivityAction></Catch></TryCatch.Catches>
+                            </TryCatch>
+                            <ui:AppendLine DisplayName="Write result: SystemException" Encoding="{x:Null}" FileName="[resultsFile]" Text='[row("QueueId").ToString + ",SystemException," + (exception.GetType.Name + ": " + exception.Message).Replace(",", ";").Replace(vbCr, " ").Replace(vbLf, " ")]' /><ui:LogMessage DisplayName="Log SystemException" Level="Error" Message='["{0} SystemException: ".Replace("{0}", row("QueueId").ToString) + (exception.GetType.Name + ": " + exception.Message)]' />
+                          </Sequence>
+                        </ActivityAction>
+                      </Catch>
+                    </TryCatch.Catches>
+                  </TryCatch>
+                </ActivityAction>
+              </ui:ForEachRow.Body>
+            </ui:ForEachRow>
+          </Sequence>
+        </ActivityAction>
+      </ui:OpenBrowser.Body>
+    </ui:OpenBrowser>
+    <ui:LogMessage DisplayName="Log done" Level="Info" Message='["Done. Results: " + resultsFile]' />
+  </Sequence>
+</Activity>

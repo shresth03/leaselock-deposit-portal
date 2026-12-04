@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deposit portal</title>
+<style>
+:root{
+  --bg:#F3F4F2;--card:#fff;--line:#E5E7E3;--line2:#EEF0EC;--ink:#1B1E1C;--muted:#6A716C;--faint:#9AA19C;
+  --green:#2E6B57;--green-d:#245847;--green-soft:#E3EFE9;
+  --amber-soft:#FBF0D9;--amber:#93640E;--red-soft:#FBE4E0;--red:#B3392C;--blue-soft:#E6ECF8;--blue:#3A56A0;--grey-soft:#EEF0EC;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--green);text-decoration:none}
+h1{font-size:34px;line-height:1.15;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:20px;margin:0;letter-spacing:-.01em}
+.muted{color:var(--muted)}.faint{color:var(--faint)}.small{font-size:13px}.num{font-variant-numeric:tabular-nums}
+
+/* top bar */
+.top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.top-in{max-width:1360px;margin:0 auto;display:flex;align-items:center;gap:28px;padding:12px 28px}
+.prop{border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:600;background:#fff;display:flex;gap:10px;align-items:center}
+.prop:after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px)}
+.nav{display:flex;gap:6px}
+.nav a{color:var(--ink);font-weight:500;padding:9px 14px;border-radius:10px;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.prop,.nav span{white-space:nowrap}
+.nav a.on{background:var(--green-soft);color:var(--green);font-weight:600}
+.badge{background:var(--green);color:#fff;border-radius:999px;font-size:12px;font-weight:700;min-width:20px;height:20px;display:inline-grid;place-items:center;padding:0 6px}
+.who{margin-left:auto;display:flex;align-items:center;gap:12px;position:relative;cursor:pointer;user-select:none}
+.who .t{text-align:right;line-height:1.2}.who .t b{display:block;font-size:14px}.who .t span{font-size:12px;color:var(--muted)}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--blue-soft);color:var(--blue)}
+.av.ag{background:#FBEBD7;color:#9A5B12}
+.menu{position:absolute;right:0;top:48px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.08);padding:6px;width:260px;display:none}
+.menu.open{display:block}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:8px;cursor:pointer}
+.menu button:hover{background:var(--bg)}
+.menu .sep{height:1px;background:var(--line);margin:6px 0}
+.menu .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 10px 2px}
+
+.wrap{max-width:1240px;margin:0 auto;padding:34px 28px 60px}
+.date{color:var(--muted);font-size:14px;margin-bottom:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.pad{padding:20px 22px}
+.cap{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600}
+
+/* chips */
+.chip{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:7px;white-space:nowrap;line-height:1.55}
+.c-amber{background:var(--amber-soft);color:var(--amber)}.c-red{background:var(--red-soft);color:var(--red)}
+.c-blue{background:var(--blue-soft);color:var(--blue)}.c-green{background:var(--green-soft);color:var(--green)}.c-grey{background:var(--grey-soft);color:#58605B}
+
+/* buttons */
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 16px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#FAFAF9}
+.btn.pri{background:var(--green);border-color:var(--green);color:#fff}.btn.pri:hover{background:var(--green-d)}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn.big{padding:14px 18px;font-size:16px;width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{border-color:transparent;background:none;color:var(--green);padding:6px 8px}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:26px 0 34px}
+.kpi{padding:20px 22px}.kpi .n{font-size:30px;font-weight:700;line-height:1}.kpi .l{color:var(--muted);margin-top:10px}
+.kpi.warn{background:var(--amber-soft);border-color:#F2DDB0}.kpi .n.red{color:var(--red)}
+
+/* tables */
+.sec{display:flex;justify-content:space-between;align-items:baseline;gap:20px;margin:0 0 12px}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);text-align:left;font-weight:600;padding:16px 20px;border-bottom:1px solid var(--line)}
+td{padding:15px 20px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td .sub{font-size:13px;color:var(--muted)}
+td.r,th.r{text-align:right}
+tr.click{cursor:pointer}tr.click:hover td{background:#FBFBFA}
+
+/* statement page */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:26px;align-items:start}
+.side{position:sticky;top:86px;display:flex;flex-direction:column;gap:16px}
+.banner{border-radius:12px;padding:15px 18px;display:flex;gap:12px;align-items:flex-start;margin:22px 0}
+.banner.amber{background:var(--amber-soft);color:#5B4310}.banner.red{background:var(--red-soft);color:#6D1E16}.banner.grey{background:#E9ECE8}.banner.blue{background:var(--blue-soft);color:#24366A}
+.banner svg{flex:0 0 auto;margin-top:1px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.facts .v{font-size:16px;margin-top:4px}
+.block{margin-top:30px}.block .sec{margin-bottom:12px}
+.row{display:flex;gap:16px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line2)}
+.row:last-child{border-bottom:0}
+.row .main{flex:1;min-width:0}.row .ttl{font-weight:600;font-size:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row .desc{color:var(--muted);margin-top:2px}
+.row .amt{text-align:right;min-width:110px}.row .amt b{font-size:16px}
+.row.off .ttl{font-weight:500}.row.off{background:#FCFCFB}
+.ph{width:58px;height:58px;border:1.5px dashed #CBD0CB;border-radius:10px;background:#F1F3F0;display:grid;place-items:center;color:#7C847E;flex:0 0 auto;font-size:11px;text-align:center;line-height:1.1}
+.ph.miss{border-color:#E6A79E;background:#FDF1EF;color:var(--red)}
+.amt-in{width:100px;text-align:right;border:1px solid transparent;border-radius:8px;padding:4px 8px;font-weight:700;font-size:16px;background:transparent}
+.amt-in:hover,.amt-in:focus{border-color:var(--line);background:#fff;outline:none}
+.x{border:0;background:none;color:var(--faint);cursor:pointer;font-size:13px;padding:2px 0}.x:hover{color:var(--red)}
+.addform{padding:18px 20px;border-top:1px solid var(--line2);display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;background:#FCFCFB;border-radius:0 0 var(--r) var(--r)}
+.addform .full{grid-column:1/-1}
+input.f,select.f,textarea.f{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;width:100%}
+textarea.f{resize:vertical;min-height:84px}
+input.f:focus,select.f:focus,textarea.f:focus{outline:2px solid var(--green-soft);border-color:var(--green)}
+.evs label{display:inline-flex;gap:6px;align-items:center;margin-right:14px;font-size:14px}
+.sum .l{display:flex;justify-content:space-between;padding:6px 0}.sum .l span:first-child{color:var(--muted)}
+.sum .tot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin-top:10px;padding-top:16px}
+.sum .tot b{font-size:34px;letter-spacing:-.02em}
+.checks div{display:flex;gap:9px;padding:4px 0;font-size:14px}.ok{color:var(--green);font-weight:700}.no{color:var(--red);font-weight:700}.wn{color:var(--amber);font-weight:700}
+.act div{padding:7px 0}.act b{font-weight:600;display:block}.act span{color:var(--muted);font-size:14px}
+
+/* approvals */
+.apgrid{display:grid;grid-template-columns:360px minmax(0,1fr);gap:26px;align-items:start;margin-top:26px}
+.grp{margin-bottom:22px}.grp .cap{margin-bottom:10px}
+.qc{padding:16px 18px;margin-bottom:10px;cursor:pointer;display:block;color:inherit}
+.qc.sel{border:2px solid var(--green);padding:15px 17px}
+.qc .h{display:flex;justify-content:space-between;font-weight:700;font-size:16px;gap:10px}
+.qc .m{margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
+.qc .f{margin-top:6px;font-size:13.5px;color:var(--muted)}
+.stmt .l{display:flex;justify-content:space-between;padding:13px 18px;border-bottom:1px solid var(--line2)}
+.stmt .l:last-child{border-bottom:0}.stmt .l.off{color:var(--muted)}
+.stmt .l.big{align-items:center}.stmt .l.big b{font-size:28px}
+.photos{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.photos .ph{width:100%;height:150px;flex-direction:column;gap:6px;display:flex;align-items:center;justify-content:center;font-size:13px;padding:8px}
+.track{display:flex;margin:8px 0 4px}
+.st{flex:1;position:relative;padding-top:26px;font-size:13.5px;padding-right:10px}
+.st:before{content:"";position:absolute;top:8px;left:0;right:0;height:3px;background:var(--line)}
+.st:first-child:before{left:9px}.st:last-child:before{right:calc(100% - 9px)}
+.st i{position:absolute;top:0;left:0;width:19px;height:19px;border-radius:50%;background:#fff;border:3px solid #C9CEC9}
+.st.done i{background:var(--green);border-color:var(--green)}.st.done:before{background:var(--green)}
+.st.now i{border-color:var(--green)}.st.bad i{background:var(--red);border-color:var(--red)}
+.st b{display:block;font-weight:600}.st span{color:var(--muted)}
+
+/* resident phone */
+.phone{max-width:410px;margin:0 auto;background:#F6F7F5;border:1px solid var(--line);border-radius:28px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.08)}
+.phone .ph-top{background:#fff;border-bottom:1px solid var(--line);padding:18px 20px;display:flex;gap:16px;align-items:center;font-weight:700;font-size:18px}
+.phone .body{padding:18px}
+.hero{background:var(--green);color:#fff;border-radius:16px;padding:20px 20px 22px;margin-bottom:14px}
+.hero .pill{background:#fff;color:var(--green);font-weight:700;font-size:13px;border-radius:999px;padding:3px 12px}
+.hero .n{font-size:44px;font-weight:800;letter-spacing:-.02em;margin:6px 0}
+.hero.owe{background:#7A3B2E}
+.pl{display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line2);align-items:flex-start}
+.pl:last-child{border-bottom:0}.pl .main{flex:1}.pl b.num,.pl .num{white-space:nowrap}.pl .ph{width:62px;height:62px}
+.opt{display:flex;gap:14px;padding:18px;border:1.5px solid var(--line);border-radius:16px;background:#fff;cursor:pointer;margin-bottom:12px;align-items:flex-start}
+.opt.on{border:2px solid var(--green);padding:17.5px;background:#FBFDFC}
+.box{width:24px;height:24px;border-radius:7px;border:2px solid #C3C8C3;flex:0 0 auto;display:grid;place-items:center;margin-top:2px}
+.opt.on .box{background:var(--green);border-color:var(--green)}.opt.on .box:after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.radio{width:24px;height:24px;border-radius:50%;border:2px solid #C3C8C3;flex:0 0 auto;margin-top:2px}
+.opt.on .radio{border:7px solid var(--green)}
+.opt ul{list-style:none;padding:0;margin:10px 0 0}.opt li{padding:3px 0;color:#3E4541}.opt li:before{content:"✓";color:var(--green);margin-right:10px}
+.opt li.i:before{content:"ⓘ";color:var(--muted)}
+.step{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:6px 0 8px}
+.cmp{width:100%;font-size:14px}.cmp td,.cmp th{padding:5px 0;border:0;text-transform:none;letter-spacing:0;font-size:14px}.cmp th{color:var(--muted);font-weight:500}
+.tl{position:relative;padding-left:40px}.tl .e{position:relative;padding-bottom:18px}.tl .e:last-child{padding-bottom:0}
+.tl .e:before{content:"";position:absolute;left:-28px;top:26px;bottom:-2px;width:2px;background:var(--line)}.tl .e:last-child:before{display:none}
+.tl .e.done:before{background:var(--green)}
+.tl .dot2{position:absolute;left:-40px;top:0;width:26px;height:26px;border-radius:50%;border:2.5px solid #C9CEC9;background:#fff}
+.tl .e.done .dot2{background:var(--green);border-color:var(--green)}.tl .e.done .dot2:after{content:"";position:absolute;left:8px;top:4px;width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.tl .e.now .dot2{border-color:var(--green);border-width:4px}
+.okc{width:72px;height:72px;border-radius:50%;background:var(--green-soft);display:grid;place-items:center;color:var(--green);font-size:30px;margin:6px 0 14px}
+.views{display:flex;background:#E9ECE8;border-radius:12px;padding:4px;gap:2px;flex:0 0 auto}
+.views button{border:0;background:none;padding:8px 14px;border-radius:9px;font-weight:600;color:var(--muted);cursor:pointer;font-size:14px}
+.views button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.views button:hover:not(.on){color:var(--ink)}
+.role{margin-left:auto;display:flex;align-items:center;gap:8px}
+.rolesel{width:auto;padding:7px 10px;font-weight:600}
+.prop-sel{width:auto;font-weight:600;padding:9px 12px;max-width:300px}
+.top-in{gap:20px}
+.sev{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;align-items:start}
+.alert{display:flex;gap:12px;padding:13px 18px;border-bottom:1px solid var(--line2)}.alert:last-child{border-bottom:0}
+.alert .t{font-weight:600}.alert .a{color:var(--muted);font-size:13.5px}
+.ins-grid{display:flex;flex-wrap:wrap;gap:8px}
+.thumb{width:84px;height:84px;border-radius:10px;overflow:hidden;background:#E6E9E5;position:relative;display:grid;place-items:center;color:var(--muted);font-size:10.5px;text-align:center;flex:0 0 auto;border:1px solid var(--line)}
+.thumb img,.thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .tag{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;border-radius:5px;padding:0 5px;font-size:10px;line-height:16px}
+.thumb .x{position:absolute;right:3px;top:3px;background:rgba(0,0,0,.6);color:#fff;border:0;border-radius:50%;width:20px;height:20px;cursor:pointer;line-height:20px;padding:0}
+.thumb.pick{outline:3px solid var(--green);outline-offset:-3px}
+.room{border-bottom:1px solid var(--line2);padding:14px 16px}.room:last-child{border-bottom:0}
+.room h3{font-size:15.5px;margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.upl{display:inline-flex;align-items:center;gap:6px;border:1.5px dashed #B9C0BA;border-radius:10px;padding:8px 12px;font-weight:600;cursor:pointer;color:var(--green);background:#fff;font-size:13.5px}
+.upl input{display:none}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.cols .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-bottom:6px}
+.prog{height:6px;background:#E6E9E5;border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;background:var(--green)}
+.jr{padding:6px 0}.jr .s{display:flex;gap:12px;padding:9px 16px;position:relative;align-items:flex-start}
+.jr .s:not(:last-child):before{content:"";position:absolute;left:27px;top:31px;bottom:-9px;width:2px;background:var(--line)}
+.jr .s.done:not(:last-child):before{background:var(--green)}
+.jr .n2{width:24px;height:24px;border-radius:50%;border:2px solid #C3C8C3;background:#fff;flex:0 0 auto;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--muted);z-index:1}
+.jr .done .n2{background:var(--green);border-color:var(--green);color:#fff}
+.jr .now .n2{border-color:var(--green);color:var(--green);box-shadow:0 0 0 4px var(--green-soft)}
+.jr .s b{display:block;font-size:14.5px}.jr .s .small{margin-top:1px}.jr .later b{color:var(--muted);font-weight:600}
+.jr a.go{margin-left:auto;align-self:center;white-space:nowrap;font-weight:600;font-size:13.5px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1F2421;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;max-width:620px;box-shadow:0 10px 30px rgba(0,0,0,.2);display:none;z-index:50}
+.toast.err{background:#8A2A20}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+@media (max-width:1000px){.grid,.apgrid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.side{position:static}}
+</style>
+</head>
+<body>
+<div class="top"><div class="top-in">
+  <div id="ctx"></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="role" id="role"></div>
+  <div class="views" id="views" role="tablist" aria-label="Switch view"></div>
+</div></div>
+<main class="wrap" id="app"><div class="empty">Loading…</div></main>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const S = {role: localStorage.getItem("role") || "agent", dash: null, cur: null, edit: {}, adding: false, menu: false, qform: false};
+const ROLE = {agent: ["Leasing agent", "Demo user", "LA", "ag"], manager: ["Community manager", "Demo user", "CM", ""]};
+
+// ---------- helpers
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (n, neg) => (neg && n > 0 ? "−" : "") + "$" + Math.abs(+n || 0).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const d0 = iso => { const [y, m, d] = iso.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
+const fdate = (iso, year) => { if (!iso) return "—"; const d = d0(iso); return MON[d.getMonth()] + " " + d.getDate() + (year ? ", " + d.getFullYear() : ""); };
+const ftime = iso => { const t = new Date(iso.replace(" ", "T")); let h = t.getHours(), m = String(t.getMinutes()).padStart(2, "0"); return (h % 12 || 12) + ":" + m + (h < 12 ? " AM" : " PM"); };
+const when = iso => { if (!iso) return ""; const today = S.dash ? S.dash.today : iso.slice(0,10); return (iso.slice(0, 10) === today ? "Today" : fdate(iso)) + (iso.length > 10 ? ", " + ftime(iso) : ""); };
+const left = n => n == null ? "Clock not started" : n < 0 ? `${-n} day${n === -1 ? "" : "s"} overdue` : n === 0 ? "Due today" : `${n} day${n === 1 ? "" : "s"} left`;
+const first = name => (name || "").split(" ")[0];
+const CAT = {damage: ["Damage", "c-red"], cleaning: ["Cleaning", "c-amber"], unpaid_rent: ["Unpaid rent", "c-grey"], other: ["Other", "c-grey"]};
+const STAGE = {
+  DRAFT: ["Draft", "c-amber"], NEEDS_FIX: ["Needs a fix", "c-red"], SENT_BACK: ["Sent back", "c-red"], OVERDUE: ["Deadline passed", "c-red"],
+  SUBMITTED: ["With community manager", "c-blue"], APPROVED: ["Approved · refund to send", "c-blue"], REFUND_SENT: ["Refund sent", "c-green"],
+  SETTLED: ["Settled", "c-green"], ESCALATED: ["With legal", "c-grey"]};
+const refundChip = (refund, dep, owed) => owed > 0 ? ["No refund", "c-red"] : refund >= dep ? ["Full refund", "c-green"] : refund <= 0 ? ["No refund", "c-red"] : ["Partial refund", "c-amber"];
+const chip = ([t, c]) => `<span class="chip ${c}">${esc(t)}</span>`;
+const CLOCK = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
+const CAM = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json", "X-Portal": "1"}, body: JSON.stringify({role: S.role, ...body})};
+  const r = await fetch(path, opt);
+  if (r.status === 401) { location.href = "/login"; throw new Error("Sign in again"); }
+  const j = await r.json().catch(() => ({error: "Bad response"}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg, err) { const t = document.getElementById("toast"); t.textContent = msg; t.className = "toast" + (err ? " err" : ""); t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", err ? 6000 : 3000); }
+async function run(fn, ok) { try { const r = await fn(); if (ok) toast(ok); return r; } catch (e) { toast(e.message, true); } }
+
+// ---------- chrome
+const VIEWS = [["resident", "Resident"], ["pm", "Property management"], ["ll", "LeaseLock"]];
+const viewOf = h => h.startsWith("#/resident") || h.startsWith("#/move-in") ? "resident" : h.startsWith("#/ll") ? "ll" : "pm";
+function chrome(active) {
+  const v = viewOf(here());
+  const n = S.dash ? S.dash.kpi.approvals : 0;
+  const nav = document.getElementById("nav"), ctx = document.getElementById("ctx"), role = document.getElementById("role");
+  if (v === "pm") {
+    ctx.innerHTML = `<div class="prop">All properties</div>`;
+    nav.innerHTML = `<a href="#/dashboard" class="${active === "dash" ? "on" : ""}">Dashboard</a>` +
+      `<a href="#/move-outs" class="${active === "mo" ? "on" : ""}">Move-outs</a>` +
+      `<a href="#/approvals" class="${active === "ap" ? "on" : ""}">Approvals${n ? `<span class="badge">${n}</span>` : ""}</a>` +
+      `<a href="#/payments" class="${active === "pay" ? "on" : ""}">Payments</a>` +
+      `<a href="#/inspections" class="${active === "in" ? "on" : ""}">Inspections</a>`;
+    role.innerHTML = `<select id="rolesel" class="f rolesel" onchange="setRole(this.value)" aria-label="Signed in as" title="Signed in as">
+        <option value="agent" ${S.role === "agent" ? "selected" : ""}>As: Leasing agent</option>
+        <option value="manager" ${S.role === "manager" ? "selected" : ""}>As: Community manager</option></select>`;
+  } else if (v === "resident") {
+    const mo = S.dash ? S.dash.cases : [], mi = S.dash ? S.dash.move_ins : [];
+    const cur = (here().match(/(D\d{5}|M\d{4})/) || [])[1];
+    ctx.innerHTML = `<select class="f prop-sel" onchange="location.hash=this.value" aria-label="Resident">
+      <optgroup label="Moving in">${mi.map(m => `<option value="#/move-in/${m.id}" ${cur === m.id ? "selected" : ""}>${esc(m.resident)} · Unit ${esc(m.unit)}</option>`).join("")}</optgroup>
+      <optgroup label="Moved out">${mo.map(c => `<option value="#/resident/${c.id}" ${cur === c.id ? "selected" : ""}>${esc(c.resident)} · Unit ${esc(c.unit)}</option>`).join("")}</optgroup></select>`;
+    nav.innerHTML = `<span class="muted small">What a resident sees on their phone</span>`;
+    role.innerHTML = "";
+  } else {
+    ctx.innerHTML = `<div style="font-weight:700;font-size:17px">LeaseLock <span class="muted" style="font-weight:500">· Operations</span></div>`;
+    nav.innerHTML = `<a href="#/ll" class="on">All properties</a>`;
+    role.innerHTML = "";
+  }
+  document.getElementById("views").innerHTML = VIEWS.map(([k, t]) => `<button class="${k === v ? "on" : ""}" onclick="setView('${k}')">${t}</button>`).join("");
+}
+function setView(v) {
+  if (v === viewOf(here())) return;
+  const mi = S.dash && S.dash.move_ins[0];
+  location.hash = v === "resident" ? (S.lastRes || (mi ? "#/move-in/" + mi.id : "#/resident/D90001")) : v === "ll" ? "#/ll" : (S.lastPm || "#/dashboard");
+}
+function setRole(r) { S.role = r; localStorage.setItem("role", r); route(); }
+async function resetDemo() { if (await run(() => api("/api/reset", {}), "Demo data reset")) { S.edit = {}; S.pick = {}; S.meth = {}; route(); } }
+const curNav = () => { const h = location.hash; return h.startsWith("#/payments") ? "pay" : h.startsWith("#/inspection") ? "in" : h.startsWith("#/approvals") ? "ap" : h.startsWith("#/move-outs") || h.startsWith("#/case") ? "mo" : h.startsWith("#/resident") || h.startsWith("#/move-in") ? "" : "dash"; };
+
+// ---------- router
+const here = () => location.hash || "#/dashboard";
+async function route() {
+  const h = here(); const tok = S.tok = (S.tok || 0) + 1;
+  const app = document.getElementById("app");
+  try { S.dash = await api("/api/dashboard"); } catch (e) { app.innerHTML = `<div class="empty">Can't reach the portal server: ${esc(e.message)}</div>`; return; }
+  if (tok !== S.tok) return;                       // a newer navigation started: drop this one
+  chrome(curNav());
+  if (viewOf(h) === "resident") S.lastRes = h; else if (viewOf(h) === "pm") S.lastPm = h;
+  let m;
+  if (h.startsWith("#/ll")) return pageLeaseLock();
+  if ((m = h.match(/^#\/resident-insp\/((?:D\d{5}|M\d{4})-move_(?:in|out))/))) return pageTenantInsp(m[1]);
+  if ((m = h.match(/^#\/inspection\/((?:D\d{5}|M\d{4})-move_(?:in|out))/))) return pageInspection(m[1]);
+  if (h.startsWith("#/inspections")) return pageInspections();
+  if (h.startsWith("#/payments")) return pagePayments();
+  if ((m = h.match(/^#\/case\/(D\d{5})/))) return pageCase(m[1]);
+  if ((m = h.match(/^#\/approvals(?:\/(D\d{5}))?/))) return pageApprovals(m[1]);
+  if ((m = h.match(/^#\/resident\/(D\d{5})/))) { await pageResident(m[1]); if (here() === h && S.cur) addJourney(moveOutJourney(S.cur)); return; }
+  if ((m = h.match(/^#\/move-in\/(M\d{4})/))) { await pageMoveIn(m[1]); if (here() === h && S.mi) addJourney(moveInJourney(S.mi)); return; }
+  if (h.startsWith("#/move-outs")) return pageMoveOuts();
+  return pageDashboard();
+}
+window.addEventListener("hashchange", () => { S.adding = false; S.qform = false; route(); window.scrollTo(0, 0); });
+
+
+// ---------- LeaseLock operations (all properties)
+const SEVC = {critical: "#C2392B", high: "#D98A1C", medium: "#3A56A0", info: "#9AA19C"};
+async function pageLeaseLock() {
+  const h0 = here(), d = await run(() => api("/api/leaselock"));
+  if (!d || here() !== h0) return;
+  const t = d0(d.today), ac = d.alert_counts, mi = d.move_ins, decided = mi.zero + mi.deposit;
+  const auto = d.policy.filter(p => p.method === "auto"), manual = d.policy.filter(p => p.method !== "auto");
+  document.getElementById("app").innerHTML = `
+  <div class="date">${t.toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric", year: "numeric"})}</div>
+  <h1>Operations</h1><div class="muted">Every property and state on the platform. Sample portfolio: ${d.properties} properties, ${d.states.length} states.</div>
+  <div class="kpis">
+    <div class="card kpi"><div class="n num">${money(d.held_total).replace(".00", "")}</div><div class="l">Deposits held in escrow · ${d.held_count} leases</div></div>
+    <div class="card kpi ${d.breached ? "warn" : ""}"><div class="n">${d.on_time_pct}%</div><div class="l">Statements on time · ${d.breached} missed of ${d.closed}</div></div>
+    <div class="card kpi"><div class="n ${ac.critical ? "red" : ""}">${ac.critical + ac.high}</div><div class="l">Alerts open · ${ac.critical} critical, ${ac.high} high</div></div>
+    <div class="card kpi"><div class="n">${mi.zero} of ${decided}</div><div class="l">Move-ins choosing zero deposit${mi.undecided ? ` · ${mi.undecided} undecided` : ""}</div></div>
+  </div>
+  <div class="two">
+    <div><div class="sec"><h2>Needs attention</h2><span class="muted small">Same alerts the n8n flow sends each morning</span></div>
+      <div class="card">${d.alerts.length ? d.alerts.map(a => `<div class="alert"><span class="sev" style="background:${SEVC[a.severity]};margin-top:7px"></span><div><div class="t">${esc(a.title)}</div><div class="a">${esc(a.action)}</div></div></div>`).join("") : '<div class="empty">All clear</div>'}</div></div>
+    <div style="display:flex;flex-direction:column;gap:22px">
+      <div><div class="sec"><h2>Money movement</h2></div><div class="card"><table><tbody>
+        <tr><td>Refunds sent to residents</td><td class="r num"><b>${money(d.refunds.amount)}</b><div class="sub">${d.refunds.count} refund(s)</div></td></tr>
+        <tr><td>Deductions paid to owners</td><td class="r num"><b>${money(d.refunds.owner_paid)}</b></td></tr>
+        <tr><td>Bank vs ledger</td><td class="r num" style="color:${d.bank_gap ? "var(--red)" : "inherit"}"><b>${money(-d.bank_gap, d.bank_gap < 0)}</b><div class="sub">${d.bank.length} item(s) to resolve · bank is short</div></td></tr>
+        <tr><td>Zero-deposit fees</td><td class="r num"><b>${money(mi.zero_monthly)}</b><div class="sub">per month, sample prices</div></td></tr>
+        <tr><td>Payments</td><td class="r small muted">${esc(d.gateway)}</td></tr></tbody></table></div></div>
+      <div><div class="sec"><h2>Law watch</h2><span class="muted small">Weekly check of official deposit-law pages</span></div><div class="card"><table><tbody>
+        ${auto.map(p => `<tr><td><b>${esc(p.state)}</b> <span class="sub">${esc(p.statute)}</span></td><td class="r">${p.needs_review ? chip(["Changed: review", "c-red"]) : p.error ? chip(["Couldn't read", "c-amber"]) : chip(["No change", "c-green"])}<div class="sub">${p.last_checked ? "Checked " + fdate(p.last_checked) : "Not run yet"}</div></td></tr>`).join("")}
+        <tr><td colspan="2"><div class="sub"><b style="color:var(--ink)">Checked by hand:</b> ${manual.map(p => esc(p.state)).join(", ")}. These sites block automated reads or publish only PDFs.</div></td></tr>
+      </tbody></table></div></div>
+    </div></div>
+  <div class="sec" style="margin-top:34px"><h2>By state</h2><span class="muted small">Rules from the state rules engine</span></div>
+  <div class="card"><table><thead><tr><th>State</th><th class="r">Leases held</th><th class="r">Held</th><th>Refund deadline</th><th>Deposit cap</th><th>Where it's held</th><th class="r">Late penalty</th><th class="r">Missed</th></tr></thead><tbody>
+    ${d.states.map(s => `<tr><td><b>${esc(s.name)}</b></td><td class="r num">${s.count}</td><td class="r num">${money(s.held).replace(".00", "")}</td>
+      <td>${s.return_days} days<div class="sub">${s.clock === "forwarding_address" ? "from forwarding address" : s.clock === "tenant_demand" ? "from tenant's request" : "from move-out"}</div></td>
+      <td>${esc(s.cap)}</td><td>${s.in_state_bank ? chip(["In-state bank", "c-blue"]) : chip(["Partner bank", "c-grey"])}</td><td class="r">${s.penalty}×</td>
+      <td class="r num" style="${s.breached ? "color:var(--red);font-weight:700" : ""}">${s.breached}</td></tr>`).join("")}</tbody></table></div>
+  <div class="sec" style="margin-top:34px"><h2>Properties</h2><span class="muted small">Sorted by issues: missed deadlines, then skipped approvals</span></div>
+  <div class="card"><table><thead><tr><th>Property</th><th>Owner</th><th class="r">Units</th><th class="r">Held</th><th class="r">Missed deadlines</th><th class="r">Approval skipped</th><th>Escrow account</th></tr></thead><tbody>
+    ${d.property_list.slice(0, 10).map(p => `<tr><td><b>${esc(p.name)}</b><div class="sub">${esc(p.state)}</div></td><td>${esc(p.owner)}</td><td class="r num">${p.units}</td><td class="r num">${money(p.held).replace(".00", "")}</td>
+      <td class="r num" style="${p.breached ? "color:var(--red);font-weight:700" : ""}">${p.breached}</td><td class="r num" style="${p.skipped ? "color:var(--amber);font-weight:700" : ""}">${p.skipped}</td><td class="small muted">${esc(p.escrow)}</td></tr>`).join("")}</tbody></table></div>
+  <div class="sec" style="margin-top:34px"><h2>Bank reconciliation</h2><span class="muted small">Ledger vs bank, every escrow account</span></div>
+  <div class="card"><table><thead><tr><th>Issue</th><th>Lease</th><th>Account</th><th class="r">Difference</th><th>Next step</th></tr></thead><tbody>
+    ${d.bank.map(b => `<tr><td>${chip([b.type.replace(/_/g, " ").toLowerCase().replace(/^./, c => c.toUpperCase()), ["MISSING_IN_BANK", "DUPLICATE_PAYOUT"].includes(b.type) ? "c-red" : "c-amber"])}</td>
+      <td>${esc(b.case_id || "unknown")}</td><td class="small">${esc(b.account)}</td><td class="r num">${money(b.difference)}</td><td class="small">${esc(b.action)}</td></tr>`).join("")}</tbody></table></div>
+  <div class="card pad" style="margin-top:34px;display:flex;justify-content:space-between;align-items:center;gap:16px">
+    <div><b>Demo controls</b><div class="small muted">Payments: ${esc(d.gateway)} · Sample data only</div></div>
+    <button class="btn" onclick="resetDemo()">Reset demo data</button></div>`;
+}
+
+// ---------- resident journey: deposit -> move-in inspection -> move-out inspection -> statement -> refund
+function journey(steps) {
+  return `<div class="card jr" style="margin-bottom:14px"><div class="cap" style="padding:8px 16px 2px">Your deposit, start to finish</div>${steps.map(([st, t, sub, link], i) =>
+    `<div class="s ${st}"><div class="n2">${st === "done" ? "✓" : i + 1}</div><div><b>${t}</b><div class="small muted">${sub || ""}</div></div>${link || ""}</div>`).join("")}</div>`;
+}
+function inspSub(x, phase) {
+  if (!x) return "";
+  if (x.locked_at) return "Signed by you and the manager " + fdate(x.locked_at);
+  if (x.signed.tenant) return "You signed · waiting for the manager";
+  return `${x.covered.tenant} of ${x.rooms} rooms photographed`;
+}
+function moveInJourney(m) {
+  const x = m.inspection, paid = m.keys_ready, chosen = !!m.choice;
+  const payStep = m.choice === "zero" ? ["done", "Zero deposit active", `${money(m.zero_fee)}/month with rent`]
+    : paid ? ["done", "Deposit paid", `${money(m.deposit)} · receipt ${esc(m.receipt || "")}`]
+    : m.status === "CLEARING" ? ["now", "Deposit paying", `Bank transfer clears by ${fdate(m.clears_on)}`]
+    : m.status === "RETURNED" ? ["now", "Pay your deposit", "Your last payment was returned"]
+    : [chosen ? "now" : "later", "Pay your deposit", chosen ? money(m.deposit) + " due before move-in" : "Or choose zero deposit"];
+  const ins = x && x.locked_at ? "done" : paid ? "now" : "later";
+  return journey([
+    [chosen ? "done" : "now", "Choose how to cover your deposit", chosen ? (m.choice === "zero" ? "Zero deposit" : "Pay a deposit") : "Zero deposit or a deposit"],
+    payStep,
+    [ins, "Move-in inspection", paid ? inspSub(x) + (x && !x.locked_at ? " · photograph each room on move-in day" : "") : "Opens once your deposit is done",
+      paid ? `<a class="go" href="#/resident-insp/${m.id}-move_in">${x && x.locked_at ? "View" : "Start"} ›</a>` : ""],
+    ["later", "Move-out inspection", "When you move out, you and the manager photograph each room again"],
+    ["later", m.choice === "zero" ? "Move-out statement" : "Statement and refund", `${esc(m.state_name)} law: within ${m.return_days} days of move-out`]]);
+}
+function moveOutJourney(c) {
+  const i = c.inspections || {}, mi = i.move_in, mo = i.move_out;
+  const p = c.payout || {}, sent = ["REFUNDED", "REFUND_PENDING", "NO_REFUND_DUE"].includes(p.status), approved = !!c.approved_at;
+  const moDone = mo && mo.locked_at;
+  return journey([
+    ["done", "Deposit paid", `${money(c.deposit)} held in escrow for your lease`],
+    [mi && mi.locked_at ? "done" : "now", "Move-in inspection", inspSub(mi), mi ? `<a class="go" href="#/resident-insp/${c.id}-move_in">View ›</a>` : ""],
+    [moDone ? "done" : "now", "Move-out inspection", inspSub(mo) + (mo && mo.findings ? ` · ${mo.findings} finding${mo.findings > 1 ? "s" : ""}` : ""),
+      mo ? `<a class="go" href="#/resident-insp/${c.id}-move_out">${moDone ? "View" : mo.signed.tenant ? "View" : "Start"} ›</a>` : ""],
+    [approved ? "done" : moDone ? "now" : "later", "Itemized statement", approved ? "Approved " + fdate(c.approved_at) : c.due ? "Due by " + fdate(c.due, true) : "After the inspection"],
+    [sent ? "done" : approved ? "now" : "later", c.balance_owed > 0 ? "Balance due" : "Refund", sent ? (p.status === "NO_REFUND_DUE" ? "You owe " + money(c.balance_owed) : money(c.refund) + " sent") : c.refund != null ? money(c.refund) + " expected" : ""]]);
+}
+
+function addJourney(html) { const b = document.querySelector(".phone .body"); if (b) b.insertAdjacentHTML("beforeend", `<div style="margin-top:18px">${html}</div>`); }
+function inspCta(m) {
+  const x = m.inspection;
+  if (!m.keys_ready) return `<div class="card pad" style="margin-top:16px;opacity:.75"><div class="step" style="margin:0 0 4px">Step 3 of 3 · Move-in inspection</div>
+    <div class="small muted">Opens when your bank transfer clears. Then you'll photograph each room on move-in day.</div></div>`;
+  if (x && x.locked_at) return `<div class="card pad" style="margin-top:16px"><div class="step" style="margin:0 0 4px">Step 3 of 3 · Move-in inspection</div>
+    <b>Done: signed by you and the manager</b><div class="small muted">Anything in these photos can't be charged when you move out.</div>
+    <a class="btn big" style="margin-top:10px;display:block;text-align:center" href="#/resident-insp/${m.id}-move_in">View your move-in photos</a></div>`;
+  return `<div class="card pad" style="margin-top:16px;border:2px solid var(--green)"><div class="step" style="margin:0 0 4px;color:var(--green)">Step 3 of 3 · Move-in inspection</div>
+    <b style="font-size:18px">Photograph every room on move-in day</b>
+    <div class="small muted" style="margin:4px 0 10px">You and the property manager each take photos of all ${x ? x.rooms : 6} rooms and sign. It protects your deposit: anything already damaged can't be charged later.</div>
+    ${x && x.covered.tenant ? `<div class="prog" style="margin-bottom:6px"><i style="width:${100 * x.covered.tenant / x.rooms}%"></i></div><div class="small muted" style="margin-bottom:10px">${x.covered.tenant} of ${x.rooms} rooms done</div>` : ""}
+    <a class="btn pri big" style="display:block;text-align:center" href="#/resident-insp/${m.id}-move_in">${x && x.covered.tenant ? "Continue inspection" : "Start move-in inspection"}</a></div>`;
+}
+
+// ---------- inspections (joint move-in / move-out condition reports)
+const ISTAT = {WAITING_DEPOSIT: ["Waiting for deposit", "c-grey"], NOT_STARTED: ["Not started", "c-grey"], IN_PROGRESS: ["In progress", "c-amber"], READY_TO_SIGN: ["Ready to sign", "c-blue"],
+  WAITING_SIGNATURE: ["Waiting for signature", "c-blue"], LOCKED: ["Signed by both · locked", "c-green"]};
+const PHASE = p => p === "move_in" ? "Move-in" : "Move-out";
+function thumb(rid, it, opts = {}) {
+  const t = it.kind === "video" ? "Video" : "Photo", title = esc(it.caption) + (it.sha256 ? " · SHA-256 " + it.sha256.slice(0, 12) + "…" : "") + " · " + esc(when(it.uploaded_at));
+  let inner;
+  if (!it.file) inner = `${CAM}<span style="position:absolute;top:6px;left:0;right:0">Sample</span>`;
+  else if (it.kind === "video") inner = `<video src="/media/${rid}/${it.id}#t=0.1" preload="metadata" muted></video>`;
+  else if (it.content_type === "image/heic") inner = `${CAM}<span>HEIC</span>`;
+  else inner = `<img src="/media/${rid}/${it.id}" loading="lazy" alt="${esc(it.caption)}">`;
+  const click = opts.pick ? `onclick="pickMedia('${it.id}')"` : it.file ? `onclick="window.open('/media/${rid}/${it.id}','_blank','noopener')"` : "";
+  return `<div class="thumb ${opts.picked ? "pick" : ""}" title="${title}" ${click} style="${click ? "cursor:pointer" : ""}">${inner}<span class="tag">${t}</span>
+    ${opts.del ? `<button class="x" onclick="event.stopPropagation();inspDel('${rid}','${it.id}')" aria-label="Remove">×</button>` : ""}</div>`;
+}
+const mine = (room, p) => room.items.filter(i => i.party === p);
+function covLine(c) { return c.done ? `<span class="chip c-green">✓ Done</span>` : `<span class="small muted">${c.photos} photo${c.photos === 1 ? "" : "s"}${c.videos ? `, ${c.videos} video` : ""} · need 2 photos or 1 video</span>`; }
+function uploader(rid, idx, party) {
+  return `<label class="upl">${CAM} Add photos or video<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/quicktime,video/webm" capture="environment" multiple onchange="inspUpload('${rid}',${idx},'${party}',this)"></label>`;
+}
+async function inspUpload(rid, room, party, input) {
+  const files = [...input.files]; input.value = "";
+  let ok = 0;
+  const cap = (S.dash && S.dash.max_upload) || 6e7;
+  for (const f of files) {
+    if (f.size > cap) { toast(`${f.name} is over ${Math.round(cap / 1e6)} MB${S.dash.hosted ? " (the online demo's limit)" : ""}. Try a photo or a shorter clip.`, true); continue; }
+    toast(`Uploading ${ok + 1} of ${files.length}…`);
+    try {
+      const r = await fetch(`/api/inspection/${rid}/upload?room=${room}&party=${party}`, {method: "POST", headers: {"X-Portal": "1", "Content-Type": "application/octet-stream"}, body: f});
+      const j = await r.json().catch(() => ({error: "Upload failed"}));
+      if (!r.ok) { toast(`${f.name}: ${j.error}`, true); continue; }
+      ok++;
+    } catch (e) { toast(e.message, true); }
+  }
+  if (ok) { toast(`${ok} file${ok > 1 ? "s" : ""} added`); route(); }
+}
+async function inspDel(rid, item) { if (await run(() => api(`/api/inspection/${rid}/delete`, {party: S.party, item}), "Removed")) route(); }
+async function inspNote(rid, room, el) { await run(() => api(`/api/inspection/${rid}/note`, {party: S.party, room, note: el.value}), "Note saved"); }
+async function inspSign(rid) { if (await run(() => api(`/api/inspection/${rid}/sign`, {party: S.party}), "Signed")) route(); }
+
+// tenant: phone
+async function pageTenantInsp(rid) {
+  const h0 = here(), r = await run(() => api("/api/inspection/" + rid));
+  if (!r || here() !== h0) return;
+  S.party = "tenant";
+  if (r.blocked) {
+    document.getElementById("app").innerHTML = `<div class="small muted" style="text-align:center;margin-bottom:14px">${esc(r.resident)}'s phone</div>
+      <div class="phone"><div class="ph-top"><a href="#/move-in/${r.lease}" style="color:var(--ink)">‹</a> Move-in inspection</div>
+      <div class="body"><div class="step">Step 3 of 3 · Move-in inspection</div><h2 style="font-size:24px;margin:2px 0 10px">Not open yet</h2>
+      <div class="banner grey" style="margin:0 0 14px">${CLOCK}<div>${esc(r.blocked)}</div></div>
+      <a class="btn pri big" style="display:block;text-align:center" href="#/move-in/${r.lease}">Go to the deposit step</a></div></div>`;
+    return;
+  }
+  const cov = r.coverage.tenant, done = cov.filter(c => c.done).length, open = !r.locked_at && !r.signed.tenant;
+  const base = r.baseline;
+  const back = r.lease.startsWith("M") ? `#/move-in/${r.lease}` : `#/resident/${r.lease}`;
+  const fnd = r.findings.length ? `<div class="sec" style="margin-top:20px"><h2 style="font-size:18px">Damage found at move-out</h2></div><div class="card">${r.findings.map(f => `
+    <div class="room"><h3>${esc(f.description)}<b class="num">${f.chargeable ? money(f.cost) : "Not charged"}</b></h3>
+      <div class="small muted" style="margin:4px 0 8px">${esc(f.room)} · ${f.baseline === "visible" ? "Already visible at move-in, so it can't be charged" : "Not visible in the move-in photos"}</div>
+      <div class="ins-grid">${f.media.map(id => { const it = r.rooms[f.room_idx].items.find(i => i.id === id); return it ? thumb(rid, it) : ""; }).join("")}</div>
+      ${f.tenant.response ? `<div class="banner grey" style="margin:10px 0 0">${f.tenant.response === "agree" ? "You agreed with this." : "You disputed this: " + esc(f.tenant.note)}</div>`
+        : f.chargeable ? `<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" onclick="inspResp('${rid}','${f.id}','agree')">Agree</button>
+          <button class="btn" style="border-color:var(--red);color:var(--red)" onclick="S.disp='${f.id}';route()">Dispute</button></div>
+          ${S.disp === f.id ? `<textarea class="f" id="d-note" style="margin-top:8px" placeholder="Why do you disagree? Point to your own photos."></textarea>
+          <button class="btn pri big" style="margin-top:8px" onclick="inspResp('${rid}','${f.id}','dispute')">Send dispute</button>` : ""}` : ""}</div>`).join("")}</div>` : "";
+  document.getElementById("app").innerHTML = `<div class="small muted" style="text-align:center;margin-bottom:14px">${esc(r.resident)}'s phone</div>
+    <div class="phone"><div class="ph-top"><a href="${back}" style="color:var(--ink)">‹</a> ${PHASE(r.phase)} inspection</div>
+    <div style="background:#fff;padding:0 20px 14px;border-bottom:1px solid var(--line)"><b>${esc(r.property)}</b><div class="small muted">Unit ${esc(r.unit)} · ${PHASE(r.phase)} ${fdate(r.date, true)}</div></div>
+    <div class="body">
+      ${r.locked_at ? `<div class="banner grey" style="margin:0 0 14px;background:var(--green-soft);color:#21463A">✓<div>Signed by you and the property manager on ${fdate(r.locked_at, true)}. The report is locked, so neither side can change it.</div></div>`
+        : r.signed.tenant ? `<div class="banner grey" style="margin:0 0 14px">${CLOCK}<div>You signed on ${fdate(r.signed.tenant)}. Waiting for the property manager to sign.</div></div>`
+        : `${r.lease.startsWith("M") ? `<div class="step">Step 3 of 3 · Move-in inspection</div>` : ""}<h2 style="font-size:24px;line-height:1.2;margin:2px 0 8px">Photograph every room</h2>
+           <div class="muted small" style="margin-bottom:12px">${r.phase === "move_in" ? "These photos protect you at move-out: anything visible now can't be charged later." : "Show how you left each room. Your photos sit next to the manager's, so both sides are on record."} Each room needs 2 photos or 1 video.</div>
+           <div class="prog" style="margin-bottom:6px"><i style="width:${100 * done / cov.length}%"></i></div><div class="small muted" style="margin-bottom:14px">${done} of ${cov.length} rooms done</div>`}
+      <div class="card">${r.rooms.map((room, i) => {
+        const my = mine(room, "tenant"), pm = mine(room, "pm"), bl = base ? base.rooms[i].items : [];
+        return `<div class="room"><h3>${esc(room.name)} ${covLine(cov[i])}</h3>
+          <div class="small muted" style="margin:8px 0 4px">Your photos</div>
+          <div class="ins-grid">${my.map(it => thumb(rid, it, {del: open})).join("") || `<span class="small faint">None yet</span>`}</div>
+          ${open ? `<div style="margin-top:8px">${uploader(rid, i, "tenant")}</div>
+            <input class="f" style="margin-top:8px;font-size:13.5px" placeholder="Note anything already damaged (optional)" value="${esc(room.notes.tenant)}" onchange="inspNote('${rid}',${i},this)">` : room.notes.tenant ? `<div class="small" style="margin-top:6px">Your note: ${esc(room.notes.tenant)}</div>` : ""}
+          ${pm.length ? `<details style="margin-top:8px"><summary class="small muted" style="cursor:pointer">Property manager's photos (${pm.length})</summary><div class="ins-grid" style="margin-top:6px">${pm.map(it => thumb(rid, it)).join("")}</div></details>` : ""}
+          ${bl.length ? `<details style="margin-top:4px"><summary class="small muted" style="cursor:pointer">Move-in photos (${bl.length})</summary><div class="ins-grid" style="margin-top:6px">${bl.map(it => thumb(base.id, it)).join("")}</div></details>` : ""}
+        </div>`; }).join("")}</div>
+      ${open ? `<button class="btn pri big" style="margin-top:14px" ${done < cov.length ? "disabled" : ""} onclick="inspSign('${rid}')">Sign my side of the report</button>
+        <div class="small muted" style="text-align:center;margin-top:8px">After you sign, your photos can't be changed or removed.</div>` : ""}
+      ${fnd}
+    </div></div>`;
+}
+async function inspResp(rid, fid, response) {
+  const note = response === "dispute" ? (document.getElementById("d-note") || {}).value || "" : "";
+  if (response === "dispute" && !note.trim()) return toast("Say why you disagree", true);
+  if (await run(() => api(`/api/inspection/${rid}/respond`, {party: "tenant", finding: fid, response, note}), response === "agree" ? "Thanks, noted" : "Dispute sent to the property manager")) { S.disp = null; route(); }
+}
+
+// property manager: list + desktop report
+async function pageInspections() {
+  const h0 = here(), list = await run(() => api("/api/inspections"));
+  if (!list || here() !== h0) return;
+  const row = x => `<tr onclick="location.hash='#/inspection/${x.id}'" style="cursor:pointer"><td><b>${esc(x.resident)}</b><div class="sub">${esc(x.property)} · Unit ${esc(x.unit)}</div></td>
+    <td>${PHASE(x.phase)}<div class="sub">${fdate(x.date, true)}</div></td>
+    <td>${x.covered.pm}/${x.rooms} ${x.signed.pm ? "· signed" : ""}</td><td>${x.covered.tenant}/${x.rooms} ${x.signed.tenant ? "· signed" : ""}</td>
+    <td>${chip(ISTAT[x.status])}</td><td class="r">${x.findings ? `${x.findings}${x.disputed ? ` <span class="chip c-red">${x.disputed} disputed</span>` : ""}` : "—"}</td></tr>`;
+  document.getElementById("app").innerHTML = `<h1>Inspections</h1>
+    <div class="muted" style="margin-bottom:22px">At move-in and move-out, you and the resident each photograph every room. Once both sign, the report locks. Damage can only be charged if the move-in photos show it wasn't there.</div>
+    <div class="card"><table><thead><tr><th>Resident</th><th>Inspection</th><th>Your rooms</th><th>Resident's rooms</th><th>Status</th><th class="r">Findings</th></tr></thead>
+    <tbody>${list.map(row).join("")}</tbody></table></div>`;
+}
+function pickMedia(id) { S.fpick = S.fpick || []; const i = S.fpick.indexOf(id); i < 0 ? S.fpick.push(id) : S.fpick.splice(i, 1); route(); }
+async function pageInspection(rid) {
+  const h0 = here(), r = await run(() => api("/api/inspection/" + rid));
+  if (!r || here() !== h0) return;
+  S.party = "pm";
+  if (S.fRid !== rid) { S.fRid = rid; S.fRoom = null; S.fpick = []; }
+  const cov = r.coverage.pm, open = !r.locked_at && !r.signed.pm, base = r.baseline, mo = r.phase === "move_out";
+  const fForm = i => `<div class="card pad" style="margin-top:12px;background:#FBFCFB"><b>New finding: ${esc(r.rooms[i].name)}</b>
+    <div class="small muted" style="margin:4px 0 8px">Click the move-out photos that show it (${(S.fpick || []).length} selected).</div>
+    <input class="f" id="f-desc" placeholder="What's damaged? e.g. Red wine stain on carpet, about 30 cm">
+    <div style="display:flex;gap:16px;margin:10px 0;flex-wrap:wrap"><label><input type="radio" name="f-base" value="not_visible" checked> Not visible in move-in photos</label>
+      <label><input type="radio" name="f-base" value="visible"> Already visible at move-in (no charge)</label></div>
+    <div style="display:flex;gap:8px;align-items:center"><span class="small muted">Repair cost</span><input class="f" id="f-cost" type="number" min="0" step="0.01" style="width:140px" placeholder="0.00">
+      <button class="btn pri" onclick="inspFinding('${rid}',${i})">Record finding</button><button class="btn" onclick="S.fRoom=null;S.fpick=[];route()">Cancel</button></div></div>`;
+  document.getElementById("app").innerHTML = `
+    <a href="#/inspections" class="small muted">‹ Inspections</a>
+    <div class="sec" style="margin-top:8px"><div><h1 style="margin-bottom:4px">${PHASE(r.phase)} inspection · ${esc(r.resident)}</h1>
+      <div class="muted">${esc(r.property)} · Unit ${esc(r.unit)} · ${fdate(r.date, true)}</div></div>${chip(ISTAT[r.status])}</div>
+    <div class="card pad" style="margin:16px 0 22px;display:flex;gap:28px;flex-wrap:wrap;align-items:center">
+      <div><div class="small muted">Property manager</div><b>${r.signed.pm ? "Signed " + fdate(r.signed.pm) : `${cov.filter(c => c.done).length} of ${cov.length} rooms`}</b></div>
+      <div><div class="small muted">Resident</div><b>${r.signed.tenant ? "Signed " + fdate(r.signed.tenant) : `${r.coverage.tenant.filter(c => c.done).length} of ${cov.length} rooms`}</b></div>
+      <div class="small muted" style="flex:1;min-width:240px">Each file keeps its upload time and a SHA-256 fingerprint. Location data is removed from photos. Hover a photo to see them.</div>
+      ${open ? `<button class="btn pri" ${cov.every(c => c.done) ? "" : "disabled"} onclick="inspSign('${rid}')">Sign as property manager</button>` : ""}</div>
+    <div class="card">${r.rooms.map((room, i) => {
+      const pm = mine(room, "pm"), tn = mine(room, "tenant"), bl = base ? base.rooms[i].items : [];
+      const fs = r.findings.filter(f => f.room_idx === i);
+      return `<div class="room" style="padding:18px 20px"><h3 style="font-size:17px">${esc(room.name)}<span>${covLine(cov[i])}</span></h3>
+        <div class="cols" style="margin-top:12px${mo ? "" : ";grid-template-columns:repeat(2,minmax(0,1fr))"}">
+          ${mo ? `<div><div class="lbl">Move-in (both sides)</div><div class="ins-grid">${bl.map(it => thumb(base.id, it)).join("") || '<span class="small faint">No move-in photos</span>'}</div>
+            ${base && base.rooms[i].notes.pm ? `<div class="small muted" style="margin-top:6px">${esc(base.rooms[i].notes.pm)}</div>` : ""}</div>` : ""}
+          <div><div class="lbl">${mo ? "Move-out: " : ""}Property manager</div><div class="ins-grid">${pm.map(it => thumb(rid, it, {del: open && !S.fRoom && S.fRoom !== 0, pick: S.fRoom === i, picked: (S.fpick || []).includes(it.id)})).join("") || '<span class="small faint">None yet</span>'}</div>
+            ${open ? `<div style="margin-top:8px">${uploader(rid, i, "pm")}</div>
+              <input class="f" style="margin-top:8px;font-size:13.5px" placeholder="Condition notes" value="${esc(room.notes.pm)}" onchange="inspNote('${rid}',${i},this)">` : room.notes.pm ? `<div class="small" style="margin-top:6px">${esc(room.notes.pm)}</div>` : ""}</div>
+          <div><div class="lbl">${mo ? "Move-out: " : ""}Resident</div><div class="ins-grid">${tn.map(it => thumb(rid, it, {pick: S.fRoom === i, picked: (S.fpick || []).includes(it.id)})).join("") || '<span class="small faint">Resident hasn\'t uploaded yet</span>'}</div>
+            ${room.notes.tenant ? `<div class="small" style="margin-top:6px">Resident's note: ${esc(room.notes.tenant)}</div>` : ""}</div>
+        </div>
+        ${fs.map(f => `<div class="banner grey" style="margin:12px 0 0;display:block"><b>${esc(f.description)}</b> · ${f.chargeable ? money(f.cost) : "not charged (visible at move-in)"}
+          ${f.tenant.response === "dispute" ? `<div style="color:var(--red);margin-top:4px">Resident disputes: "${esc(f.tenant.note)}"</div>` : f.tenant.response === "agree" ? `<div class="small muted">Resident agreed</div>` : `<div class="small muted">Waiting for the resident's response</div>`}</div>`).join("")}
+        ${mo ? (S.fRoom === i ? fForm(i) : `<button class="btn" style="margin-top:12px" onclick="S.fRoom=${i};S.fpick=[];route()">+ Record damage</button>`) : ""}
+      </div>`; }).join("")}</div>`;
+}
+async function inspFinding(rid, room) {
+  const body = {party: "pm", room, media: S.fpick || [], description: document.getElementById("f-desc").value,
+    baseline: (document.querySelector("input[name=f-base]:checked") || {}).value, cost: document.getElementById("f-cost").value || 0};
+  if (await run(() => api(`/api/inspection/${rid}/finding`, body), "Finding recorded and added to the move-out case")) { S.fRoom = null; S.fpick = []; route(); }
+}
+
+// ---------- payments (every money movement)
+const PIN = {WAITING: ["Not paid yet", "c-amber"], RETURNED: ["Payment returned", "c-red"], CLEARING: ["Bank transfer clearing", "c-blue"], PAID: ["Received", "c-green"]};
+function refundCell(x) {
+  if (["REFUNDED", "REFUND_PENDING"].includes(x.refund_status)) return [chip(["Sent", "c-green"]), `<span class="sub">${esc(x.refund_id || "")}</span>`];
+  if (x.refund_status === "NO_REFUND_DUE") return [chip(["No refund due", "c-grey"]), `<span class="sub">Resident owes ${money(x.balance_owed)}</span>`];
+  if (x.refund_status === "FAILED") return [chip(["Failed", "c-red"]), `<button class="btn small" onclick="act('${x.id}','refund',{},'Refund sent')">Retry</button>`];
+  if (x.approved_at) return [chip(["Ready to send", "c-blue"]), `<button class="btn pri small" onclick="act('${x.id}','refund',{},'Refund sent')">Send ${money(x.refund)}</button>`];
+  if (x.stage === "ESCALATED") return [chip(["With legal", "c-red"]), `<a class="small" href="#/case/${x.id}">Open case</a>`];
+  return [chip(["Waiting for approval", "c-grey"]), `<a class="small" href="#/${x.stage === "SUBMITTED" ? "approvals/" : "case/"}${x.id}">${x.stage === "SUBMITTED" ? "Approve" : "Finish statement"}</a>`];
+}
+function ownerCell(x) {
+  const o = x.owner || {};
+  if (o.paid) return [chip(["Paid", "c-green"]), `<span class="sub">${esc(o.paid.id)}</span>`];
+  if (x.dispute) return [chip(["On hold: disputed", "c-red"]), `<a class="small" href="#/case/${x.id}">Resolve</a>`];
+  if (o.eligible) return [chip(["Ready to pay", "c-blue"]), S.role === "manager" ? `<button class="btn pri small" onclick="act('${x.id}','owner-payout',{},'Deductions paid to the owner')">Pay ${money(o.amount)}</button>` : `<span class="sub">Community manager pays</span>`];
+  if (o.release_on) return [chip(["Dispute window", "c-amber"]), `<span class="sub">Releases ${fdate(o.release_on)}</span> <button class="btn ghost small" onclick="demoDate('${o.release_on}')">Demo: jump there</button>`];
+  return [chip(["Not yet", "c-grey"]), `<span class="sub">${esc(o.reason || "")}</span>`];
+}
+async function pagePayments() {
+  const h0 = here(), d = await run(() => api("/api/payments"));
+  if (!d || here() !== h0) return;
+  const t = d.totals;
+  document.getElementById("app").innerHTML = `<h1>Payments</h1>
+    <div class="muted" style="margin-bottom:6px">Every deposit coming in and every refund and owner payout going out. ${esc(d.gateway)}: test mode, no real money moves.</div>
+    ${d.as_of !== S.dash.today ? `<div class="small" style="color:var(--amber);margin-bottom:6px">Demo date: ${fdate(d.as_of, true)} <button class="btn ghost small" onclick="demoDate(null)">back to today</button></div>` : ""}
+    <div class="kpis">
+      <div class="card kpi"><div class="n num">${money(t.collected).replace(".00", "")}</div><div class="l">Deposits received${t.clearing ? ` · ${money(t.clearing).replace(".00", "")} clearing` : ""}</div></div>
+      <div class="card kpi"><div class="n num">${money(t.refunded).replace(".00", "")}</div><div class="l">Refunds sent to residents</div></div>
+      <div class="card kpi"><div class="n num">${money(t.owner_paid).replace(".00", "")}</div><div class="l">Deductions paid to owners</div></div>
+      <div class="card kpi ${t.on_hold ? "warn" : ""}"><div class="n num">${money(t.on_hold).replace(".00", "")}</div><div class="l">On hold for resident disputes</div></div></div>
+
+    <div class="sec" style="margin-top:30px"><h2>Money in: move-in deposits</h2><span class="muted small">Residents pay on their phone. Keys go out once it's received.</span></div>
+    <div class="card"><table><thead><tr><th>Resident</th><th>Move-in</th><th class="r">Deposit</th><th>Method</th><th>Status</th><th>Reference</th><th></th></tr></thead><tbody>
+      ${d.money_in.map(x => `<tr><td><b>${esc(x.resident)}</b><div class="sub">${esc(x.property)} · Unit ${esc(x.unit)}</div></td><td>${fdate(x.move_in)}</td>
+        <td class="r num">${money(x.amount)}</td><td>${x.method === "card" ? "Card" : x.method === "bank" ? "Bank transfer" : "—"}</td>
+        <td>${chip(PIN[x.status] || [x.status, "c-grey"])}<div class="sub">${x.status === "CLEARING" ? "Clears " + fdate(x.clears_on) : x.status === "PAID" ? fdate(x.paid_at) : x.status === "RETURNED" ? esc(x.reason || "") : ""}</div></td>
+        <td class="small">${esc(x.receipt || "")}<div class="sub">${esc(x.payment_id || "")}</div></td>
+        <td class="r"><a class="btn small" href="#/move-in/${x.id}">${["WAITING", "RETURNED"].includes(x.status) ? "Pay as resident" : "Resident's view"}</a></td></tr>`).join("")}
+      ${d.fees.map(x => `<tr><td><b>${esc(x.resident)}</b><div class="sub">${esc(x.property)} · Unit ${esc(x.unit)}</div></td><td colspan="2" class="r num">${money(x.fee)}/mo</td><td>With rent</td><td>${chip(["Zero deposit", "c-blue"])}</td><td colspan="2" class="sub">Monthly fee instead of a deposit. Not refunded.</td></tr>`).join("")}
+    </tbody></table></div>
+
+    <div class="sec" style="margin-top:30px"><h2>Money out: move-outs</h2><span class="muted small">Resident is refunded first. Deductions go to the owner after a 14-day dispute window.</span></div>
+    <div class="card"><table><thead><tr><th>Resident</th><th class="r">Deposit</th><th class="r">Refund</th><th>Refund status</th><th class="r">Deductions</th><th>Owner payout</th></tr></thead><tbody>
+      ${d.cases.map(x => { const [rs, ra] = refundCell(x), [os, oa] = ownerCell(x);
+        return `<tr><td><b>${esc(x.resident)}</b><div class="sub">${esc(x.property)} · Unit ${esc(x.unit)}</div></td><td class="r num">${money(x.deposit)}</td>
+          <td class="r num">${x.refund != null ? money(x.refund) : "—"}</td><td>${rs}<div style="margin-top:4px">${ra}</div></td>
+          <td class="r num">${x.deductions != null ? money(x.deductions) : "—"}<div class="sub">${esc((x.owner || {}).name || "")}</div></td><td>${os}<div style="margin-top:4px">${oa}</div></td></tr>`; }).join("")}
+    </tbody></table></div>
+    <div class="small muted" style="margin-top:12px">To see money go out in the demo: approve a statement under Approvals (as the community manager). The refund is sent right away, and the owner payout unlocks after the dispute window, which "Demo: jump there" skips.</div>`;
+}
+
+// ---------- dashboard
+function moveOutTable(cases) {
+  const action = c => {
+    if (["DRAFT", "NEEDS_FIX", "SENT_BACK"].includes(c.stage)) return `<a class="btn pri" href="#/case/${c.id}">Finish statement</a>`;
+    if (c.stage === "OVERDUE") return `<a class="btn danger" href="#/case/${c.id}">Send to legal</a>`;
+    if (c.stage === "SUBMITTED" || c.stage === "APPROVED") return `<a class="btn" href="#/approvals/${c.id}">Review</a>`;
+    return `<a class="btn" href="#/case/${c.id}">View</a>`;
+  };
+  return `<div class="card"><table><thead><tr><th>Resident</th><th>Unit</th><th>Property</th><th>Moved out</th><th>Statement due</th><th>Stage</th><th class="r"></th></tr></thead><tbody>` +
+    cases.map(c => {
+      const done = ["REFUND_SENT", "SETTLED", "ESCALATED", "APPROVED"].includes(c.stage);
+      const urgent = c.days_left != null && c.days_left <= 3 && !done;
+      return `<tr class="click" onclick="if(event.target.tagName!=='A')location.hash='#/case/${c.id}'">
+      <td><b>${esc(c.resident)}</b></td><td>${esc(c.unit)}</td><td>${esc(c.property)}<div class="sub">${esc(c.city)}</div></td><td>${fdate(c.move_out)}</td>
+      <td>${c.due ? fdate(c.due) : "—"}<div class="sub" style="${urgent ? "color:var(--red);font-weight:600" : ""}">${done ? "Statement sent" : left(c.days_left)}</div></td>
+      <td>${chip(STAGE[c.stage])}</td><td class="r">${action(c)}</td></tr>`;
+    }).join("") + `</tbody></table></div>`;
+}
+function pageDashboard() {
+  const d = S.dash, k = d.kpi, t = d0(d.today);
+  document.getElementById("app").innerHTML = `
+  <div class="date">${t.toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric", year: "numeric"})}</div>
+  <h1>Deposits</h1>
+  <div class="kpis">
+    <div class="card kpi"><div class="n">${k.move_ins}</div><div class="l">Move-ins in the next 30 days</div></div>
+    <div class="card kpi"><div class="n ${k.unpaid ? "red" : ""}">${k.unpaid}</div><div class="l">Deposits not paid yet</div></div>
+    <div class="card kpi"><div class="n">${k.open}</div><div class="l">Open move-outs${k.overdue ? ` · <span style="color:var(--red);font-weight:600">${k.overdue} past deadline</span>` : ""}</div></div>
+    <div class="card kpi ${k.due7 ? "warn" : ""}"><div class="n">${k.due7}</div><div class="l">Statements due within 7 days</div></div>
+  </div>
+  <div class="sec"><h2>Upcoming move-ins</h2><span class="muted small">Keys go out once the deposit is paid and cleared, or zero deposit is active.</span></div>
+  ${moveInTable(d.move_ins)}
+  <div style="height:34px"></div>
+  <div class="sec"><h2>Move-outs</h2><span class="muted small">Due dates come from each state's deposit law. Most urgent first.</span></div>
+  ${moveOutTable(d.cases)}
+  <div class="sec" style="margin-top:34px"><h2>Money held</h2><span class="muted small">Owner-titled escrow accounts, reconciled daily against the bank.</span></div>
+  <div class="card"><table><tbody>
+    <tr><td>Bank items to check<div class="sub">From the daily reconciliation: deposits missing in the bank, a duplicate refund, short amounts, one unknown wire</div></td><td class="r num"><b>${d.bank_exceptions}</b></td></tr>
+    <tr><td>Deposits held in escrow</td><td class="r num"><b>${money(d.held)}</b></td></tr>
+    <tr><td>Bank reconciliation<div class="sub">${d.bank_exceptions} item(s) don't match the ledger; the alerts flow sends them to the team each morning</div></td>
+        <td class="r num" style="color:${d.bank_gap ? "var(--red)" : "inherit"}"><b>${money(d.bank_gap)}</b></td></tr>
+  </tbody></table></div>`;
+}
+function pageMoveOuts() {
+  document.getElementById("app").innerHTML = `<h1>Move-outs</h1><p class="muted" style="margin:0 0 24px">Every statement starts as an AI draft checked by code against the state's rules. Finish it, then send it to the community manager.</p>${moveOutTable(S.dash.cases)}`;
+}
+
+
+// ---------- move-ins
+const MI_STATUS = m => m.status === "CLEARING" ? ["Clearing · " + fdate(m.clears_on), "c-amber"] : m.status === "PAID" ? ["Paid", "c-green"]
+  : m.status === "ZERO_ACTIVE" ? ["Zero deposit active", "c-blue"] : m.status === "RETURNED" ? ["Payment returned", "c-red"] : ["Waiting on resident", "c-grey"];
+function moveInTable(list) {
+  const choice = m => m.choice === "zero" ? `Zero deposit<div class="sub">${money(m.zero_fee).replace(".00", "")} / month</div>`
+    : m.choice === "deposit" ? `Deposit<div class="sub">${m.method === "card" ? "Card" : m.method === "bank" ? "Bank transfer" : "Not paid yet"}</div>`
+    : `Not chosen yet<div class="sub">Invited ${fdate(m.invited)}</div>`;
+  const action = m => m.status === "RETURNED" ? `<button class="btn" onclick="event.stopPropagation();remind('${m.id}','Contact logged')">Contact resident</button>`
+    : m.status === "WAITING" ? `<button class="btn" onclick="event.stopPropagation();remind('${m.id}','Reminder logged')">Resend invite</button>`
+    : `<a class="btn" href="#/move-in/${m.id}">View</a>`;
+  return `<div class="card"><table><thead><tr><th>Resident</th><th>Unit</th><th>Move-in</th><th>Choice</th><th class="r">Deposit</th><th>Status</th><th class="r"></th></tr></thead><tbody>` +
+    list.map(m => `<tr class="click" onclick="location.hash='#/move-in/${m.id}'"><td><b>${esc(m.resident)}</b><div class="sub">${esc(m.property)}</div></td><td>${esc(m.unit)}</td><td>${fdate(m.move_in)}</td>
+      <td>${choice(m)}</td><td class="r num">${m.choice === "zero" ? "—" : money(m.deposit)}</td><td>${chip(MI_STATUS(m))}</td><td class="r">${action(m)}</td></tr>`).join("") + `</tbody></table></div>`;
+}
+async function remind(id, ok) { if (await run(() => api(`/api/move-in/${id}/remind`, {}), ok + " (demo: no message is sent)")) route(); }
+
+function phone(m, title, body) {
+  const ini = m.resident.split(" ").map(w => w[0]).join("").slice(0, 2);
+  return `<div class="small muted" style="text-align:center;margin-bottom:14px">${esc(m.resident)}'s phone · test mode, no real money moves</div>
+    <div class="phone">${title ? `<div class="ph-top"><a href="javascript:void(0)" onclick="miBack('${m.id}')" style="color:var(--ink)">‹</a> ${title}</div>` :
+      `<div class="ph-top" style="justify-content:space-between;font-size:16px"><div>${esc(m.property)}<div class="small muted" style="font-weight:400">Unit ${esc(m.unit)} · Move-in ${fdate(m.move_in, true)}</div></div><div class="av" style="background:var(--green-soft);color:var(--green)">${esc(ini)}</div></div>`}
+    <div class="body" style="padding:22px 20px 26px">${body}</div></div>`;
+}
+async function miBack(id) { const m = S.mi; if (m && m.choice === "deposit" && ["WAITING", "RETURNED"].includes(m.status)) { await run(() => api(`/api/move-in/${id}/change`, {})); } route(); }
+
+async function pageMoveIn(id) {
+  const h0 = here(), m = await run(() => api("/api/move-in/" + id));
+  if (!m || here() !== h0) return;
+  S.mi = m;
+  const app = document.getElementById("app");
+  const fee = money(m.zero_fee).replace(".00", ""), dep = money(m.deposit), yr = m.lease_months;
+  if (["WAITING", "RETURNED"].includes(m.status) && m.choice !== "deposit") {
+    const pick = S.pick && S.pick[id];
+    app.innerHTML = phone(m, "", `<div class="step">Step 1 of 3 · Deposit</div>
+      <h2 style="font-size:28px;line-height:1.2;margin-bottom:8px">How would you like to cover your deposit?</h2>
+      <div class="muted" style="margin-bottom:18px">Either option is fine. Your choice doesn't affect your approval.</div>
+      <div class="opt ${pick === "zero" ? "on" : ""}" onclick="miPick('${id}','zero')"><div class="box"></div><div style="flex:1">
+        <div style="display:flex;justify-content:space-between;gap:10px"><b style="font-size:19px">Zero deposit</b><div style="text-align:right"><b style="font-size:24px">${fee}</b><div class="small muted">per month</div></div></div>
+        <div class="muted small" style="margin-top:-14px;max-width:62%">A small monthly fee instead of a deposit</div>
+        <ul><li>Nothing to pay before move-in</li><li>Added to your monthly rent</li><li class="i">The monthly fee isn't refunded</li></ul></div></div>
+      <div class="opt ${pick === "deposit" ? "on" : ""}" onclick="miPick('${id}','deposit')"><div class="box"></div><div>
+        <b>Prefer to pay a deposit?</b><div class="muted small">${dep} once, refunded at move-out minus any charges</div></div></div>
+      <div class="card pad" style="margin-top:4px"><b>Over a ${yr}-month lease</b>
+        <table class="cmp" style="margin-top:8px"><tr><th></th><th class="r">Zero deposit</th><th class="r">Deposit</th></tr>
+        <tr><td>Due before move-in</td><td class="r num">$0</td><td class="r num">${dep.replace(".00", "")}</td></tr>
+        <tr><td>Paid during the lease</td><td class="r num">${money(m.zero_fee * yr).replace(".00", "")}</td><td class="r num">$0</td></tr>
+        <tr><td>Back at move-out</td><td class="r num">$0</td><td class="r num">up to ${dep.replace(".00", "")}</td></tr></table></div>
+      <div class="small muted" style="margin:12px 2px">${esc(m.state_name)}: ${esc(m.cap_note.replace(/^OK: /, "").replace(/^[A-Z]{2}: /, ""))}. A paid deposit is held in an escrow account in the property owner's name and returned within ${m.return_days} days of move-out, minus itemized charges.</div>
+      <button class="btn pri big" ${pick ? "" : "disabled"} onclick="miChoose('${id}')">Continue</button>`);
+    return;
+  }
+  if (["WAITING", "RETURNED"].includes(m.status) && m.choice === "deposit") {
+    const meth = (S.meth && S.meth[id]) || "bank";
+    app.innerHTML = phone(m, "Pay deposit", `<div class="step">Step 2 of 3 · Payment</div><h2 style="font-size:28px;margin-bottom:14px">Pay your deposit</h2>
+      ${m.status === "RETURNED" ? `<div class="banner red" style="margin:0 0 14px"><div><b>Your last payment didn't go through.</b> ${esc(m.return_reason || "")}. Try again below.</div></div>` : ""}
+      <div class="card pad sum"><div class="l"><span style="color:var(--ink)">Security deposit</span><span class="num">${dep}</span></div>
+        <div class="l"><span>${meth === "bank" ? "Bank transfer fee" : "Card fee"}</span><span class="num">$0.00</span></div>
+        <div class="tot" style="padding-top:12px"><b style="font-size:17px">Total</b><b class="num" style="font-size:20px">${dep}</b></div></div>
+      <div style="margin:18px 0 10px;font-weight:700">Pay with</div>
+      <div class="opt ${meth === "bank" ? "on" : ""}" onclick="miMeth('${id}','bank')"><div class="radio"></div><div style="flex:1"><b>Bank account</b><div class="muted small">No fee · Clears in 1–3 business days</div></div><span class="chip c-green" style="align-self:center">No fee</span></div>
+      <div class="opt ${meth === "card" ? "on" : ""}" onclick="miMeth('${id}','card')"><div class="radio"></div><div><b>Debit or credit card</b><div class="muted small">Instant · Test card in this demo</div></div></div>
+      <div class="card pad" style="margin-top:4px"><div class="small muted">Paying from</div><b>${meth === "bank" ? esc(m.demo_bank) : "Test card ••4242"}</b>
+        <div class="small faint" style="margin-top:4px">Demo account; this portal never asks for real bank or card numbers.</div></div>
+      <div class="small muted" style="margin:14px 2px">By tapping Pay, you authorize ${esc(m.property)} to take ${dep} from ${meth === "bank" ? "Checking ••6789" : "card ••4242"} one time.</div>
+      <button class="btn pri big" onclick="miPay('${id}')">Pay ${dep}</button>`);
+    return;
+  }
+  if (m.status === "ZERO_ACTIVE") {
+    app.innerHTML = phone(m, "", `<div class="okc">✓</div><h2 style="font-size:28px;margin-bottom:8px">Zero deposit is active</h2>
+      <div class="muted" style="margin-bottom:18px">Nothing to pay before move-in. ${fee} a month is added to your rent for the ${yr}-month lease.</div>
+      <div class="card">${[["Monthly fee", fee], ["Starts", fdate(m.move_in, true)], ["Due before move-in", "$0.00"], ["Refunded at move-out", "Not refunded"]].map(([a, b]) =>
+        `<div class="pl"><span class="main muted">${a}</span><span class="num">${b}</span></div>`).join("")}</div>
+      <div class="banner grey" style="background:var(--green-soft);color:#21463A;margin:16px 0 0"><div><b>Ready for keys.</b> Pick them up on ${fdate(m.move_in)} at the leasing office.</div></div>
+      ${inspCta(m)}`);
+    return;
+  }
+  const cleared = m.status === "PAID";
+  const paidAt = m.paid_at || "";
+  app.innerHTML = phone(m, "", `<div class="okc">✓</div><h2 style="font-size:30px;margin-bottom:8px">Deposit received</h2>
+    <div class="muted" style="margin-bottom:18px">${cleared ? `Your ${dep} deposit has cleared.` : `Your ${dep} payment is on its way. We'll let you know when your bank clears it.`}</div>
+    <div class="card pad tl">
+      <div class="e done"><span class="dot2"></span><b>Payment sent</b><div class="small muted">${paidAt ? fdate(paidAt, true) + " at " + ftime(paidAt) : ""}</div></div>
+      ${m.method === "bank" ? `<div class="e ${cleared ? "done" : "now"}"><span class="dot2"></span><b>Bank clearing</b> ${cleared ? chip(["Cleared", "c-green"]) : chip(["Pending", "c-amber"])}<div class="small muted">${cleared ? "Cleared " + fdate(m.clears_on) : "Usually done by " + fdate(m.clears_on)}</div></div>` : ""}
+      <div class="e ${cleared ? "done" : ""}"><span class="dot2"></span><b>Ready for keys</b><div class="small muted">Move-in ${fdate(m.move_in)} at the leasing office</div></div></div>
+    <div class="card" style="margin-top:14px">${[["Amount", `<b>${dep}</b>`], ["Paid from", m.method === "bank" ? "Checking ••6789" : "Card ••4242"], ["Receipt number", esc(m.receipt)],
+      ["Held by", esc(m.property)], ["Where", m.holding === "OWNER_ESCROW_IN_STATE_BANK" ? `Escrow account at an ${esc(m.state_name)} bank` : "Escrow account in the owner's name"]].map(([a, b]) =>
+      `<div class="pl"><span class="main muted">${a}</span><span class="num" style="text-align:right">${b}</span></div>`).join("")}</div>
+    <div class="small muted" style="margin:14px 2px">We emailed a copy to ${esc(m.email_hint)}.</div>
+    ${!cleared && m.clears_on ? `<button class="btn ghost small" onclick="demoDate('${m.clears_on}')">Demo: jump to ${fdate(m.clears_on)} (bank clears)</button>` : ""}
+    ${S.dash.demo_date ? `<button class="btn ghost small" onclick="demoDate(null)">Demo: back to today</button>` : ""}
+    ${inspCta(m)}`);
+}
+function miPick(id, v) { (S.pick = S.pick || {})[id] = v; pageMoveIn(id); }
+function miMeth(id, v) { (S.meth = S.meth || {})[id] = v; pageMoveIn(id); }
+async function miChoose(id) { const v = S.pick && S.pick[id]; if (!v) return;
+  if (await run(() => api(`/api/move-in/${id}/choose`, {choice: v}), v === "zero" ? "Zero deposit is active" : "Next: pay your deposit")) route(); }
+async function miPay(id) { const v = (S.meth && S.meth[id]) || "bank";
+  if (await run(() => api(`/api/move-in/${id}/pay`, {method: v}), v === "bank" ? "Bank transfer started" : "Deposit paid")) route(); }
+
+// ---------- statement page (leasing agent)
+function buf(c) {
+  if (!S.edit[c.id] || S.edit[c.id].stamp !== c.stage + (c.workflow.saved_at || "")) {
+    S.edit[c.id] = {lines: JSON.parse(JSON.stringify(c.lines)), message: c.message, check: c.check, stamp: c.stage + (c.workflow.saved_at || ""), dirty: false};
+  }
+  return S.edit[c.id];
+}
+const photosFor = (c, ids) => ids.filter(i => (c.evidence.find(e => e.id === i) || {}).type === "photo").length;
+const evLabel = (c, ids) => { const p = photosFor(c, ids), o = ids.length - p; return [p ? `${p} photo${p > 1 ? "s" : ""}` : "", o ? `${o} document${o > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ") || "No evidence"; };
+const notChargedLabel = r => /wear|move-in|pre-?exist/i.test(r) ? ["Wear and tear", "c-blue"] : ["Not charged", "c-grey"];
+
+function deadlineBanner(c) {
+  if (c.stage === "OVERDUE") return `<div class="banner red">${CLOCK}<div><b>Deadline passed ${fdate(c.due)}: ${left(c.days_left)}.</b> ${esc(c.state_name)} required the statement within ${c.return_days} days of move-out. Don't send anything; legal decides the next step. Exposure up to <b>${money(c.deposit * c.penalty)}</b> (${c.penalty}× the deposit).</div></div>`;
+  if (!c.due) return `<div class="banner grey">${CLOCK}<div><b>The refund clock hasn't started.</b> ${esc(c.state_name)} starts its ${c.return_days}-day clock when the resident gives a forwarding address in writing.
+    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="small">Address received on</span><input type="date" class="f" id="fwd" style="width:170px" min="${c.move_out}" max="${S.dash.today}"><button class="btn" onclick="recordFwd('${c.id}')">Record</button></div></div></div>`;
+  const done = ["APPROVED", "REFUND_SENT", "SETTLED", "ESCALATED"].includes(c.stage);
+  if (done) return `<div class="banner blue">${CLOCK}<div><b>Statement approved ${fdate(c.approved_at, true)}</b>, ahead of the ${fdate(c.due)} deadline set by ${esc(c.statute)}.</div></div>`;
+  const cls = c.days_left <= 3 ? "red" : "amber";
+  return `<div class="banner ${cls}">${CLOCK}<div><b>Due ${fdate(c.due)}, ${left(c.days_left).toLowerCase()}.</b> ${esc(c.state_name)} requires the itemized statement and refund within ${c.return_days}${c.business_days ? " business" : ""} days of ${c.clock_start === "forwarding_address" ? "getting the forwarding address" : "move-out"}.</div></div>`;
+}
+
+function chargeRow(c, l, i, editable) {
+  const p = photosFor(c, l.evidence_ids), cat = CAT[l.category] || CAT.other;
+  return `<div class="row"><div class="ph ${l.evidence_ids.length ? "" : "miss"}">${l.evidence_ids.length ? CAM : "No<br>proof"}</div>
+    <div class="main"><div class="ttl">${esc(l.item)} ${chip(cat)}</div><div class="desc">${esc(l.reasoning)}</div></div>
+    <div class="amt">${editable ? `<span style="font-weight:700;font-size:16px">$</span><input class="amt-in num" style="width:92px;padding-left:2px" value="${(+l.amount).toFixed(2)}" onchange="setAmt('${c.id}',${i},this.value)" aria-label="Amount">` : `<b class="num">${money(l.amount)}</b>`}
+      <div class="small muted">${esc(evLabel(c, l.evidence_ids))}</div>${editable ? `<button class="x" onclick="rmLine('${c.id}',${i})">Remove</button>` : ""}</div></div>`;
+}
+
+async function pageCase(id) {
+  const h0 = here(), c = await run(() => api("/api/case/" + id));
+  if (!c || here() !== h0) return;
+  S.cur = c;
+  const app = document.getElementById("app");
+  const editable = ["DRAFT", "NEEDS_FIX", "SENT_BACK"].includes(c.stage);
+  const b = buf(c);
+  const lines = editable ? b.lines : c.lines;
+  const ledger = lines.map((l, i) => [l, i]).filter(([l]) => l.category === "unpaid_rent");
+  const insp = lines.map((l, i) => [l, i]).filter(([l]) => l.category !== "unpaid_rent");
+  const prof = c.profile || {};
+  app.innerHTML = `
+  <a href="#/move-outs" class="small">← Move-outs</a>
+  <h1 style="margin-top:10px">${esc(c.resident)} · Unit ${esc(c.unit)}</h1>
+  <div class="muted">${esc(c.property)}, ${esc(c.city)} · Lease ${esc(c.lease || "")} · Moved out ${fdate(c.move_out, true)}</div>
+  ${deadlineBanner(c)}
+  ${c.stage === "SENT_BACK" ? `<div class="banner amber" style="margin-top:-8px"><div><b>Sent back by the community manager:</b> ${esc(c.workflow.note)}</div></div>` : ""}
+  ${c.stage === "NEEDS_FIX" ? `<div class="banner amber" style="margin-top:-8px"><div><b>The AI draft needs a person.</b> ${esc(c.reason)}. Fix the lines below; every edit is re-checked.</div></div>` : ""}
+  <div class="grid"><div>
+    <div class="card pad facts">
+      <div><div class="cap">Forwarding address</div><div class="v">${c.forwarding ? esc(c.forwarding) : '<span class="muted">Not received yet</span>'}</div></div>
+      <div><div class="cap">Refund method</div><div class="v">${esc(prof.refund_to ? "Back to the original payment · " + prof.refund_to : "Original payment method")}</div></div>
+    </div>
+    ${["OVERDUE", "ESCALATED"].includes(c.stage) ? `
+      <div class="block"><div class="sec"><h2>From the inspection, ${fdate(c.move_out)}</h2></div>
+      <div class="card pad"><div class="muted small" style="margin-bottom:6px">Inspection notes (not drafted: the case went straight to legal)</div>${esc(c.inspection_notes)}</div></div>
+      <div style="margin-top:22px">${c.stage === "ESCALATED" ? `<div class="banner grey"><div><b>With legal review.</b> Nothing goes to the resident until legal decides.</div></div>` : `<button class="btn danger big" style="width:auto" onclick="act('${c.id}','escalate',{},'Sent to legal review')">Send to legal review</button>`}</div>` : `
+    <div class="block"><div class="sec"><h2>From the property ledger</h2><span class="muted small">Synced from the property-management system</span></div>
+      <div class="card">${ledger.length ? ledger.map(([l, i]) => chargeRow(c, l, i, editable)).join("") :
+        `<div class="row"><div class="main"><div class="ttl">Unpaid rent</div><div class="desc">Paid through move-out</div></div><div class="amt"><b class="num">$0.00</b></div></div>`}</div></div>
+    <div class="block"><div class="sec"><h2>From the inspection, ${fdate(c.move_out)}</h2>${editable ? `<button class="btn" onclick="S.adding=!S.adding;pageCase('${c.id}')">+ Add charge</button>` : ""}</div>
+      <div class="card">${insp.map(([l, i]) => chargeRow(c, l, i, editable)).join("")}
+        ${c.excluded.map(x => `<div class="row off"><div class="ph">${CAM}</div><div class="main"><div class="ttl">${esc(x.item)} ${chip(notChargedLabel(x.reason))}</div><div class="desc">${esc(x.reason)}</div></div><div class="amt"><span class="muted">Not charged</span></div></div>`).join("")}
+        ${!insp.length && !c.excluded.length ? `<div class="empty">No inspection charges</div>` : ""}
+        ${S.adding && editable ? addForm(c) : ""}</div></div>
+    <div class="block"><div class="sec"><h2>Message to ${esc(first(c.resident))}</h2><span class="muted small">No amounts here; the statement carries the numbers.</span></div>
+      <textarea class="f" id="msg" ${editable ? "" : "disabled"} oninput="S.edit['${c.id}'].message=this.value;S.edit['${c.id}'].dirty=true">${esc(editable ? b.message : c.message)}</textarea></div>
+    <div class="block"><div class="sec"><h2>Evidence on file</h2></div><div class="photos">
+      ${c.evidence.map(e => `<div class="ph" style="${e.type === "photo" ? "" : "background:#fff;border-style:solid"}">${e.type === "photo" ? CAM : "📄"}<span>${esc(e.caption)}</span><span class="small faint">${esc(e.id)}${e.amount ? " · " + money(e.amount) : ""}</span></div>`).join("")}
+    </div></div>`}
+  </div>
+  <div class="side">${caseSide(c, editable)}</div></div>`;
+}
+
+function summaryCard(c, rr) {
+  const ledger = (S.edit[c.id] && ["DRAFT","NEEDS_FIX","SENT_BACK"].includes(c.stage) ? S.edit[c.id].lines : c.lines);
+  const lsum = ledger.filter(l => l.category === "unpaid_rent").reduce((a, l) => a + +l.amount, 0);
+  const isum = ledger.filter(l => l.category !== "unpaid_rent").reduce((a, l) => a + +l.amount, 0);
+  const owed = rr.balance_owed || 0;
+  return `<div class="card pad sum"><div class="sec" style="margin-bottom:8px"><h2>Summary</h2>${chip(refundChip(rr.refund, c.deposit, owed))}</div>
+    <div class="l"><span>Deposit</span><span class="num">${money(c.deposit)}</span></div>
+    <div class="l"><span>Interest</span><span class="num">$0.00</span></div>
+    <div class="l"><span>Ledger charges</span><span class="num">${money(lsum, true)}</span></div>
+    <div class="l"><span>Inspection charges</span><span class="num">${money(isum, true)}</span></div>
+    ${owed > 0 ? `<div class="tot"><span><b style="font-size:16px">${esc(first(c.resident))} owes</b></span><b class="num" style="color:var(--red)">${money(owed)}</b></div>
+      <div class="small muted" style="margin-top:8px">Charges are more than the deposit: refund $0 and bill the balance separately.</div>`
+    : `<div class="tot"><span><b style="font-size:16px">Refund to ${esc(first(c.resident))}</b></span><b class="num">${money(rr.refund)}</b></div>`}
+    <div class="small muted" style="margin-top:8px">${c.interest_required === "no" || !c.interest_required ? esc(c.state_name) + " doesn't require interest on deposits."
+      : c.interest_required === "conditional" ? esc(c.state_name) + " requires interest only in some cases (e.g. larger buildings); confirm before sending."
+      : esc(c.state_name) + " requires interest on deposits; add it before sending."}</div></div>`;
+}
+function checksCard(chk) {
+  if (!chk) return "";
+  const items = [`<div><span class="ok">✓</span>State rules applied (${esc(S.cur.statute)})</div>`, `<div><span class="ok">✓</span>Deposit within the legal cap</div>`]
+    .concat(chk.blocks.map(x => `<div><span class="no">✕</span>${esc(x)}</div>`))
+    .concat(chk.warnings.map(x => `<div><span class="wn">!</span>${esc(x)}</div>`));
+  if (!chk.blocks.length) items.push(`<div><span class="ok">✓</span>Every charge has evidence and follows ${esc(S.cur.state_name)} rules</div>`);
+  return `<div class="card pad checks"><div class="cap" style="margin-bottom:8px">Checks</div>${items.join("")}</div>`;
+}
+function caseSide(c, editable) {
+  const b = S.edit[c.id];
+  const chk = editable ? b.check : c.check;
+  let html = "";
+  if (chk) html += summaryCard(c, chk.rules);
+  if (editable) {
+    html += checksCard(chk);
+    const canSubmit = S.role === "agent";
+    html += `<div class="card pad"><b style="font-size:16px">Goes to the community manager</b>
+      <div class="muted small" style="margin:6px 0 16px">The leasing agent finishes the statement; a community manager approves it before any money moves. Approve stays locked while a check fails.</div>
+      <button class="btn pri big" ${chk.blocks.length || !canSubmit ? "disabled" : ""} onclick="submitStmt('${c.id}')">Submit for approval</button>
+      <button class="btn big" style="margin-top:10px" onclick="saveDraft('${c.id}')">Save draft</button>
+      ${!canSubmit ? `<div class="small muted" style="margin-top:10px">You're viewing as the community manager. Switch to the leasing agent (top right) to submit.</div>` : ""}</div>`;
+  } else if (c.stage === "SUBMITTED") {
+    html += checksCard(chk) + `<div class="card pad"><b>Waiting on the community manager</b><div class="muted small" style="margin:6px 0 14px">Submitted by ${esc(c.submitted_by)}, ${esc(when(c.submitted_at))}.</div><a class="btn big" style="display:block;text-align:center" href="#/approvals/${c.id}">Open in Approvals</a></div>`;
+  } else if (["APPROVED", "REFUND_SENT", "SETTLED"].includes(c.stage)) {
+    html += moneyPath(c);
+  } else if (c.stage === "ESCALATED") {
+    html += `<div class="card pad"><b>With legal review</b><div class="muted small" style="margin-top:6px">Nothing goes to the resident until legal decides.</div></div>`;
+  }
+  html += `<div class="card pad act"><h2 style="margin-bottom:6px">Activity</h2>${c.activity.slice(0, 6).map(a => `<div><b>${esc(a.what)}</b><span>${esc(when(a.when))}${a.who && !["system", "inspection"].includes(a.who) ? " · " + esc(a.who) : ""}</span></div>`).join("")}</div>`;
+  return html;
+}
+function addForm(c) {
+  return `<div class="addform">
+    <input class="f" id="a-item" placeholder="What's the charge? e.g. Blind replacement, kitchen">
+    <select class="f" id="a-cat"><option value="damage">Damage</option><option value="cleaning">Cleaning</option><option value="unpaid_rent">Unpaid rent</option><option value="other">Other</option></select>
+    <input class="f num" id="a-amt" placeholder="Amount" inputmode="decimal">
+    <div class="full evs"><span class="small muted" style="margin-right:10px">Evidence:</span>${c.evidence.map(e => `<label><input type="checkbox" value="${esc(e.id)}" class="a-ev">${esc(e.id)} · ${esc(e.caption)}</label>`).join("")}</div>
+    <input class="f full" id="a-why" placeholder="Why it's chargeable (shown to the resident)">
+    <div class="full" style="display:flex;gap:8px"><button class="btn pri" onclick="addLine('${c.id}')">Add charge</button><button class="btn" onclick="S.adding=false;pageCase('${c.id}')">Cancel</button></div></div>`;
+}
+
+let _chkT;
+async function recheck(id) {
+  const b = S.edit[id]; b.dirty = true;
+  clearTimeout(_chkT);
+  _chkT = setTimeout(async () => {
+    const r = await run(() => api(`/api/case/${id}/check`, {lines: b.lines, message: b.message}));
+    if (r) { b.check = r; pageCase(id); }
+  }, 150);
+}
+function setAmt(id, i, v) { const n = parseFloat(String(v).replace(/[$,]/g, "")); if (isNaN(n) || n < 0) { toast("Amount must be a positive number", true); return pageCase(id); } S.edit[id].lines[i].amount = Math.round(n * 100) / 100; recheck(id); }
+function rmLine(id, i) { S.edit[id].lines.splice(i, 1); recheck(id); }
+function addLine(id) {
+  const item = document.getElementById("a-item").value.trim(), amt = parseFloat(document.getElementById("a-amt").value.replace(/[$,]/g, ""));
+  if (!item || isNaN(amt) || amt < 0) return toast("Add a description and an amount", true);
+  S.edit[id].lines.push({item, category: document.getElementById("a-cat").value, amount: Math.round(amt * 100) / 100,
+    evidence_ids: [...document.querySelectorAll(".a-ev:checked")].map(x => x.value), pre_existing: false,
+    reasoning: document.getElementById("a-why").value.trim() || "Added by staff"});
+  S.adding = false; recheck(id);
+}
+async function saveDraft(id) { const b = S.edit[id]; if (await run(() => api(`/api/case/${id}/save`, {lines: b.lines, message: b.message}), "Draft saved")) { delete S.edit[id]; route(); } }
+async function submitStmt(id) { const b = S.edit[id]; if (await run(() => api(`/api/case/${id}/submit`, {lines: b.lines, message: b.message}), "Sent to the community manager")) { delete S.edit[id]; route(); } }
+async function recordFwd(id) { const v = document.getElementById("fwd").value; if (!v) return toast("Pick the date it arrived", true); if (await run(() => api(`/api/case/${id}/forwarding`, {date: v}), "Forwarding address recorded; the clock has started")) { delete S.edit[id]; route(); } }
+async function act(id, what, body, ok) { const r = await run(() => api(`/api/case/${id}/${what}`, body || {}), ok); if (r) { if (r.refund_error) toast("Approved, but the refund didn't go out: " + r.refund_error, true); delete S.edit[id]; route(); } return r; }
+
+// ---------- money path (after approval)
+function moneyPath(c) {
+  const p = c.payout || {}, o = c.owner || {};
+  const refunded = ["REFUNDED", "REFUND_PENDING", "NO_REFUND_DUE"].includes(p.status);
+  const ownerPaid = !!(o.paid);
+  const release = o.release_on || (c.approved_at ? new Date(d0(c.approved_at).getTime() + 14 * 864e5).toISOString().slice(0, 10) : null);
+  const q = c.question && c.question.status === "open";
+  const windowDone = ownerPaid || (release && c.as_of >= release);
+  const steps = [
+    ["done", "Approved", fdate(c.approved_at)],
+    [refunded ? "done" : p.status === "FAILED" ? "bad" : "now", p.status === "NO_REFUND_DUE" ? "No refund due" : "Refund to resident", refunded ? (p.status === "NO_REFUND_DUE" ? "Bill " + money(c.balance_owed) : money(c.refund) + " sent") : "to send"],
+    [q ? "bad" : windowDone ? "done" : refunded ? "now" : "", "Dispute window", q ? "question open" : release ? "until " + fdate(release) : "14 days"],
+    [ownerPaid ? "done" : o.eligible ? "now" : "", "Owner payout", money(o.amount || c.deductions || 0) + (ownerPaid ? " paid" : "")]];
+  let action = "";
+  if (!refunded) action = `<button class="btn pri big" onclick="act('${c.id}','refund',{},'Refund sent')">${c.refund > 0 ? "Send " + money(c.refund) + " refund" : "Close: no refund due"}</button>`;
+  else if (q) action = `<div class="banner amber" style="margin:8px 0 0"><div><b>${esc(first(c.resident))} questioned a charge.</b> "${esc(c.question.note)}"${c.question.line ? ` (${esc(c.question.line)})` : ""}. The owner payout is on hold.</div></div>
+      ${S.role === "manager" ? `<button class="btn big" style="margin-top:10px" onclick="act('${c.id}','resolve',{answer:'Reviewed with resident'},'Question resolved; payout released')">Mark resolved</button>` : ""}`;
+  else if (ownerPaid) action = `<div class="small muted">Settled: ${money(o.paid.amount / 100)} paid to ${esc(o.paid.owner)} (${esc(o.paid.id)}).</div>`;
+  else if (o.eligible) action = `<button class="btn pri big" ${S.role === "manager" ? "" : "disabled"} onclick="act('${c.id}','owner-payout',{},'Deductions paid to the owner')">Pay ${money(o.amount)} to ${esc(o.name || "owner")}</button>`;
+  else action = `<div class="small muted">Owner payout waits: ${esc(o.reason)}.</div>${release && !c.demo_date ? `<button class="btn ghost small" onclick="demoDate('${release}')">Demo: jump to ${fdate(release)}</button>` : ""}`;
+  return `<div class="card pad"><div class="cap" style="margin-bottom:10px">Where the money goes</div>
+    <div class="track">${steps.map(([s, t, sub]) => `<div class="st ${s}"><i></i><b>${t}</b><span>${esc(sub)}</span></div>`).join("")}</div>
+    <div style="margin-top:14px">${action}</div>
+    ${p.refund_id ? `<div class="small faint" style="margin-top:10px">${esc(S.dash.gateway)} · ${esc(p.refund_id)}</div>` : ""}
+    ${c.demo_date ? `<div class="small" style="margin-top:6px;color:var(--amber)">Demo date: ${fdate(c.as_of, true)} <button class="btn ghost small" onclick="demoDate(null)">back to today</button></div>` : ""}</div>`;
+}
+async function demoDate(d) { await run(() => api("/api/demo-date", {date: d}), d ? "Demo date set to " + fdate(d, true) : "Back to today"); route(); }
+
+// ---------- approvals (community manager)
+async function pageApprovals(id) {
+  const all = S.dash.cases;
+  const needs = all.filter(c => c.stage === "SUBMITTED");
+  const waiting = all.filter(c => ["APPROVED", "OVERDUE"].includes(c.stage) || (c.question && c.question.status === "open"));
+  const recent = all.filter(c => ["REFUND_SENT", "SETTLED"].includes(c.stage) && !(c.question && c.question.status === "open"));
+  const sel = id || (needs[0] || waiting[0] || recent[0] || {}).id;
+  const card = c => {
+    const owed = c.balance_owed > 0;
+    const right = owed ? `<span style="color:var(--amber)">${money(c.balance_owed)} owed</span>` : c.refund != null ? money(c.refund) : "";
+    let foot = c.stage === "SUBMITTED" ? `From ${esc(c.submitted_by)}, ${esc(when(c.submitted_at))}`
+      : c.stage === "OVERDUE" ? "Missed the deadline: goes to legal" : c.question && c.question.status === "open" ? "Resident questioned a charge"
+      : c.stage === "APPROVED" ? "Approved; refund not sent yet" : `Refund sent ${fdate(c.approved_at)}`;
+    return `<a class="card qc ${c.id === sel ? "sel" : ""}" href="#/approvals/${c.id}"><div class="h"><span>${esc(c.resident)} · ${esc(c.unit)}</span><span class="num">${right}</span></div>
+      <div class="m">${c.stage === "OVERDUE" ? chip(STAGE.OVERDUE) : chip(refundChip(c.refund || 0, c.deposit, c.balance_owed || 0))}
+      ${c.due && !["REFUND_SENT", "SETTLED"].includes(c.stage) ? `<span style="color:${c.days_left <= 3 ? "var(--red)" : "var(--muted)"};font-weight:600">Due ${fdate(c.due)} · ${left(c.days_left).toLowerCase()}</span>` : ""}</div>
+      <div class="f">${foot}</div></a>`;
+  };
+  const grp = (t, list, empty) => `<div class="grp"><div class="cap">${t}</div>${list.length ? list.map(card).join("") : `<div class="muted small" style="padding:4px 2px 8px">${empty}</div>`}</div>`;
+  document.getElementById("app").innerHTML = `<h1>Approvals</h1><div class="muted">Move-out statements waiting on a community manager before they go to the resident.</div>
+    <div class="apgrid"><div>${grp("Needs your approval", needs, "Nothing waiting. Statements appear here when a leasing agent submits them.")}${grp("Waiting on others", waiting, "Nothing waiting on others.")}${grp("Recently approved", recent, "None yet.")}</div>
+    <div id="apd">${sel ? '<div class="card empty">Loading…</div>' : '<div class="card empty">Nothing to review.</div>'}</div></div>`;
+  if (!sel) return;
+  const h0 = here(), c = await run(() => api("/api/case/" + sel));
+  if (!c || here() !== h0) return;
+  S.cur = c;
+  const rr = (c.check || {}).rules || {};
+  const owed = (c.balance_owed || 0) > 0;
+  const photos = c.evidence.filter(e => e.type === "photo");
+  let actions = "";
+  if (c.stage === "SUBMITTED") {
+    const mgr = S.role === "manager";
+    actions = `<div class="block"><b>Note to the leasing agent</b> <span class="muted">(needed if you send it back)</span>
+      <textarea class="f" id="note" style="margin-top:8px" placeholder="For example: can we add the receipt for the carpet cleaning?"></textarea></div>
+      ${c.check && c.check.blocks.length ? `<div class="banner red">✕ ${esc(c.check.blocks.join("; "))}</div>` : ""}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px">
+        <button class="btn pri big" ${mgr && !(c.check && c.check.blocks.length) ? "" : "disabled"} onclick="act('${c.id}','approve',{},'Approved and refund sent')">${c.refund > 0 ? "Approve and send refund" : "Approve statement"}</button>
+        <button class="btn big" ${mgr ? "" : "disabled"} onclick="sendBack('${c.id}')">Send back to agent</button></div>
+      ${mgr ? "" : `<div class="small muted" style="margin-top:10px">You're viewing as the leasing agent, who can't approve their own statement. Switch to the community manager (top right).</div>`}`;
+  } else if (["APPROVED", "REFUND_SENT", "SETTLED"].includes(c.stage)) {
+    actions = `<div class="block">${moneyPath(c)}</div><div style="margin-top:12px"><a href="#/resident/${c.id}">See what ${esc(first(c.resident))} sees →</a></div>`;
+  } else if (c.stage === "OVERDUE") {
+    actions = `<div class="banner red">${CLOCK}<div><b>Deadline passed ${fdate(c.due)}.</b> ${esc(c.reason)}</div></div><button class="btn danger big" onclick="act('${c.id}','escalate',{},'Sent to legal review')">Send to legal review</button>`;
+  }
+  document.getElementById("apd").innerHTML = `<div class="card pad">
+    <div class="sec" style="margin-bottom:4px"><h2 style="font-size:26px">${esc(c.resident)} · Unit ${esc(c.unit)}</h2>${c.stage === "OVERDUE" ? chip(STAGE.OVERDUE) : chip(refundChip(c.refund || 0, c.deposit, c.balance_owed || 0))}</div>
+    <div class="muted">Moved out ${fdate(c.move_out)} · ${esc(c.state_name)} · Refund back to ${esc((c.profile || {}).refund_to || "original payment")}</div>
+    ${c.stage === "OVERDUE" ? "" : `<div class="card stmt" style="margin-top:18px">
+      <div class="l"><b>Security deposit</b><b class="num">${money(c.deposit)}</b></div>
+      ${c.lines.map(l => `<div class="l"><span>${esc(l.item)}${l.category === "unpaid_rent" ? ' <span class="faint">· ledger</span>' : ""}</span><span class="num">${money(l.amount, true)}</span></div>`).join("")}
+      ${c.excluded.map(x => `<div class="l off"><span>${esc(x.item)} <span class="faint">· ${esc(notChargedLabel(x.reason)[0].toLowerCase())}</span></span><span>Not charged</span></div>`).join("")}
+      <div class="l big"><b>${owed ? "Resident owes" : "Refund"}</b><b class="num" style="${owed ? "color:var(--red)" : ""}">${money(owed ? c.balance_owed : c.refund)}</b></div></div>
+    ${photos.length ? `<div class="block" style="margin-top:22px"><b>Inspection photos</b><div class="photos" style="margin-top:10px">${photos.map(e => `<div class="ph">${CAM}<span>${esc(e.caption)}</span></div>`).join("")}</div></div>` : ""}`}
+    ${actions}</div>`;
+}
+async function sendBack(id) { const n = document.getElementById("note").value.trim(); if (!n) return toast("Add a note so the agent knows what to fix", true); await act(id, "send-back", {note: n}, "Sent back to the leasing agent"); }
+
+// ---------- resident phone view
+async function pageResident(id) {
+  const h0 = here(), c = await run(() => api("/api/case/" + id));
+  if (!c || here() !== h0) return;
+  S.cur = c;
+  const approved = ["APPROVED", "REFUND_SENT", "SETTLED"].includes(c.stage);
+  const p = c.payout || {};
+  const sent = ["REFUNDED", "REFUND_PENDING"].includes(p.status);
+  const owed = (c.balance_owed || 0) > 0;
+  const total = c.lines.reduce((a, l) => a + +l.amount, 0);
+  let body;
+  if (!approved) {
+    const needAddr = !c.due && c.clock_start === "forwarding_address";
+    body = `<h2 style="font-size:26px;margin:4px 0 12px">${needAddr ? "Where should we send your refund?" : "Your statement is on its way"}</h2>
+      <div class="banner grey" style="margin:0 0 14px;background:var(--green-soft);color:#21463A">${CLOCK}<div>${needAddr
+        ? `${esc(c.state_name)} law gives us ${c.return_days} days from when you send a forwarding address. Send it and the clock starts.`
+        : c.stage === "OVERDUE" || c.stage === "ESCALATED" ? "Your statement is being reviewed. We'll contact you shortly."
+        : `Your itemized statement arrives by <b>${fdate(c.due, true)}</b>, as ${esc(c.state_name)} law requires.`}</div></div>
+      ${needAddr ? `<div class="card pad"><div class="small muted" style="margin-bottom:8px">Forwarding address</div>
+        <input class="f" id="r-addr" placeholder="Street, city, state, ZIP"><button class="btn pri big" style="margin-top:12px" onclick="resAddr('${c.id}')">Send address</button>
+        <div class="small faint" style="margin-top:8px">Demo: records today as the date received.</div></div>` : ""}`;
+  } else {
+    body = `<div class="hero ${owed ? "owe" : ""}"><div style="display:flex;justify-content:space-between;align-items:center"><span>${owed ? "Balance due" : "Your refund"}</span>
+        <span class="pill">${owed ? "Statement sent " + fdate(c.approved_at) : sent ? "Sent " + fdate(c.approved_at, true) : "Approved " + fdate(c.approved_at)}</span></div>
+      <div class="n num">${money(owed ? c.balance_owed : c.refund)}</div>
+      <div>${owed ? "Charges were more than your deposit. We'll send a separate bill for the balance." : `Back to ${esc((c.profile || {}).refund_to || "your original payment")}. Usually arrives in 5–10 business days.`}</div></div>
+      <div class="card"><div class="pl"><div class="main"><b>Security deposit</b></div><b class="num">${money(c.deposit)}</b></div>
+      ${c.lines.map(l => `<div class="pl"><div class="ph">${CAM}<span style="font-size:10px">${photosFor(c, l.evidence_ids) ? "Photo" : "Record"}</span></div><div class="main"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(l.item)}</b><b class="num">${money(l.amount, true)}</b></div><div class="small muted">${esc(l.reasoning)}</div></div></div>`).join("")}
+      <div class="pl"><span class="main muted">Total charges</span><span class="num">${money(total, true)}</span></div>
+      <div class="pl"><b class="main" style="font-size:17px">${owed ? "You owe" : "Refund"}</b><b class="num" style="font-size:17px">${money(owed ? c.balance_owed : c.refund)}</b></div></div>
+      ${c.excluded.length ? `<div class="card pad" style="margin-top:14px"><b>Not charged: normal wear and tear</b><div class="muted small" style="margin-top:6px">${c.excluded.map(x => esc(x.item.replace(/\.$/, ""))).join("; ")}. These come from everyday use or were there at move-in, so they aren't charged to you.</div></div>` : ""}
+      <div style="margin-top:16px">${c.question && c.question.status === "open"
+        ? `<div class="card pad"><b>We got your question</b><div class="small muted" style="margin-top:4px">"${esc(c.question.note)}" The community manager will reply, and any disputed money stays put until then.</div></div>`
+        : S.qform ? `<div class="card pad"><b>Question a charge</b>
+            <select class="f" id="q-line" style="margin-top:10px">${c.lines.map(l => `<option>${esc(l.item)}</option>`).join("")}<option>Something else</option></select>
+            <textarea class="f" id="q-note" style="margin-top:8px" placeholder="What doesn't look right?"></textarea>
+            <button class="btn pri big" style="margin-top:10px" onclick="ask('${c.id}')">Send question</button></div>`
+        : `<button class="btn big" style="border:2px solid var(--green);color:var(--green)" onclick="S.qform=true;pageResident('${c.id}')">Question a charge</button>`}
+      <div class="small muted" style="text-align:center;margin-top:10px">Approved by ${esc(c.property)}'s community manager on ${fdate(c.approved_at)}.</div></div>`;
+  }
+  document.getElementById("app").innerHTML = `<div class="small muted" style="text-align:center;margin-bottom:14px">${esc(c.resident)}'s phone</div>
+    <div class="phone"><div class="ph-top"><a href="javascript:history.back()" style="color:var(--ink)">‹</a> Move-out statement</div>
+    <div style="background:#fff;padding:0 20px 14px;border-bottom:1px solid var(--line)"><b>${esc(c.property)}</b><div class="small muted">Unit ${esc(c.unit)} · Moved out ${fdate(c.move_out, true)}</div></div>
+    <div class="body">${body}</div></div>`;
+}
+async function ask(id) { const n = document.getElementById("q-note").value.trim(); if (!n) return toast("Tell us what doesn't look right", true);
+  if (await run(() => api(`/api/case/${id}/question`, {line: document.getElementById("q-line").value, note: n}), "Question sent")) { S.qform = false; route(); } }
+async function resAddr(id) { if (!document.getElementById("r-addr").value.trim()) return toast("Add your address", true);
+  if (await run(() => api(`/api/case/${id}/forwarding`, {date: S.dash.today, address: document.getElementById("r-addr").value.trim()}), "Address received; your refund clock has started")) route(); }
+
+route();
+</script>
+</body>
+</html>

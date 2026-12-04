@@ -1,0 +1,232 @@
+{
+ "name": "LeaseLock weekly deposit-law check",
+ "nodes": [
+  {
+   "id": "d3881bf8-085b-40ad-b2f7-e20dc27dc627",
+   "name": "Mondays 7 AM",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "weeks",
+       "triggerAtDay": [
+        1
+       ],
+       "triggerAtHour": 7,
+       "weeksInterval": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "9f0ede87-204c-42d6-96a5-935f7612413c",
+   "name": "Run now",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "3daa6a8a-35f5-426f-93d9-d73eb0e163c6",
+   "name": "Policy settings",
+   "type": "n8n-nodes-base.set",
+   "typeVersion": 3.4,
+   "position": [
+    240,
+    100
+   ],
+   "parameters": {
+    "assignments": {
+     "assignments": [
+      {
+       "id": "70421af3-b095-4c4e-9691-0c074dd1b4b3",
+       "name": "policy_url",
+       "value": "http://127.0.0.1:8765/policy/run",
+       "type": "string"
+      },
+      {
+       "id": "00dda61f-08a0-4ab2-b574-73e3221e0504",
+       "name": "webhook_url",
+       "value": "http://127.0.0.1:8765/demo-inbox",
+       "type": "string"
+      }
+     ]
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "c45ed6d9-68ec-4321-91eb-45c6a05750dc",
+   "name": "Check law pages",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    480,
+    100
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $json.policy_url }}",
+    "options": {
+     "timeout": 300000
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 2,
+   "waitBetweenTries": 30000,
+   "onError": "continueErrorOutput"
+  },
+  {
+   "id": "8e914e4d-93d1-4517-a790-a90bf4a6e0c6",
+   "name": "Build summary",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// Weekly summary of the law-page check. Sends only when something changed, failed,\n// or still awaits review; otherwise one short \"no changes\" line.\nconst r = $input.first().json;\nconst changed = r.changed || [], errors = r.errors || [], review = r.needs_review || [], manual = r.manual || [];\nconst lines = [];\nfor (const c of changed) lines.push(`🟠 *${c.state} law page changed* (${c.statute}): +${c.added}/-${c.removed} sentences\\n      → read ${c.diff_file}, update the rule if needed, then \\`python policy_watch.py reviewed ${c.state}\\``);\nfor (const e of errors) lines.push(`🟡 *${e.state} could not be checked* (${e.statute}): ${String(e.error).slice(0, 140)}`);\nconst still = review.filter(s => !changed.some(c => c.state === s));\nif (still.length) lines.push(`⏳ Still awaiting review: ${still.join(', ')}`);\nconst header = `*Weekly deposit-law check · ${String(r.run_at || '').slice(0, 10)}*  ${(r.checked || []).length} checked automatically · ${changed.length} changed · ${errors.length} unreadable`;\nconst manualLine = manual.length ? `\\n_Check by hand (sites block or hide text from automated reads): ${manual.map(m => m.state).join(', ')}_` : '';\nconst text = lines.length ? `${header}\\n\\n${lines.join('\\n')}${manualLine}` : `${header}\\nNo changes this week.${manualLine}`;\nreturn [{ json: { count: 1, changed: changed.length, text } }];"
+   }
+  },
+  {
+   "id": "e6c037c0-fb04-48be-9976-c42ecf3cde1d",
+   "name": "Check failed message",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    220
+   ],
+   "parameters": {
+    "jsCode": "const err = $input.first().json.error;\nconst msg = (err && (err.message || err.description)) || 'unknown error';\nreturn [{ json: { count: 1, text: `🚨 *Weekly deposit-law check could not run.* ${String(msg).slice(0, 200)}\\nStart the service with: python alerts_server.py` } }];"
+   }
+  },
+  {
+   "id": "24f914e3-3d94-4539-aae4-f525ffe4164e",
+   "name": "Send to Slack / webhook",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    960,
+    100
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Policy settings').first().json.webhook_url }}",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+    "options": {}
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000
+  },
+  {
+   "id": "c9be147a-6f40-4548-9e7c-5a573f9d60ad",
+   "name": "Setup",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    -320
+   ],
+   "parameters": {
+    "width": 640,
+    "height": 280,
+    "content": "## Weekly deposit-law check\n1. Start the service: `python alerts_server.py` (127.0.0.1 only).\n2. Every Monday 7 AM it fetches the allowlisted official statute pages in `data/policy_sources.json` (https only, same-site redirects only, 2 MB cap, 1 request/second, certificate checks on).\n3. Changes are saved as diffs in `data/policy_changes/`. **Nothing is changed automatically**: a person reviews, updates the rule if needed, then runs `python policy_watch.py reviewed <STATE>`.\n4. Sites that block automated reads are listed for manual checks; they are not worked around.\n\n`webhook_url` defaults to the local demo inbox. Imported inactive."
+   }
+  }
+ ],
+ "connections": {
+  "Mondays 7 AM": {
+   "main": [
+    [
+     {
+      "node": "Policy settings",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run now": {
+   "main": [
+    [
+     {
+      "node": "Policy settings",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Policy settings": {
+   "main": [
+    [
+     {
+      "node": "Check law pages",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Check law pages": {
+   "main": [
+    [
+     {
+      "node": "Build summary",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Check failed message",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Build summary": {
+   "main": [
+    [
+     {
+      "node": "Send to Slack / webhook",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Check failed message": {
+   "main": [
+    [
+     {
+      "node": "Send to Slack / webhook",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "active": false,
+ "settings": {
+  "executionOrder": "v1"
+ },
+ "pinData": {}
+}

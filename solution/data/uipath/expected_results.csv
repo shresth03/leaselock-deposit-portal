@@ -1,0 +1,17 @@
+QueueId,Status,Detail
+Q001,Posted,Posted: CHK-D00009
+Q002,Posted,Posted: CHK-D00015
+Q003,Posted,Posted: CHK-D00060
+Q004,Posted,Posted: CHK-D00061
+Q005,Posted,Posted: CHK-D00066
+Q006,Posted,Posted: CHK-D00077
+Q007,Posted,Posted: RF-D90001
+Q008,Posted,Posted: DED-D90001
+Q009,Posted,Posted: RF-D90002
+Q010,Posted,Posted: DED-D90002
+Q011,Posted,Posted: RF-D90003
+Q012,Posted,Posted: DED-D90003
+Q013,Posted,Posted: DED-D90004
+Q014,BusinessException,Lease D99999 not found in PMS
+Q015,BusinessException,Amount must be positive
+Q016,SkippedDuplicate,CHK-D00009 already on ledger

@@ -1,0 +1,86 @@
+{
+ "case_id": "D90003",
+ "state": "CO",
+ "deposit": 1500,
+ "drafter": "draft_offline",
+ "attempts": [
+  {
+   "attempt": 1,
+   "blocks": [
+    "Line 1 (Cracked bathroom tile near tub): CO bars deductions for pre-existing damage",
+    "Line 2 (Kitchen counter burn mark): CO bars deductions for pre-existing damage"
+   ],
+   "warnings": [
+    "Line 1 (Cracked bathroom tile near tub): no invoice; $75.00 is an AI estimate the manager must confirm",
+    "Line 2 (Kitchen counter burn mark): no invoice; $75.00 is an AI estimate the manager must confirm"
+   ]
+  },
+  {
+   "attempt": 2,
+   "blocks": [],
+   "warnings": []
+  }
+ ],
+ "status": "READY_FOR_PM_APPROVAL",
+ "draft": {
+  "deductions": [
+   {
+    "item": "Hole in hallway drywall about 4 inches",
+    "category": "damage",
+    "amount": 220.0,
+    "evidence_ids": [
+     "PH-1",
+     "INV-1"
+    ],
+    "pre_existing": false,
+    "reasoning": "Invoice amount"
+   }
+  ],
+  "excluded_items": [
+   {
+    "item": "Cracked bathroom tile near tub",
+    "reason": "Removed after verification failed"
+   },
+   {
+    "item": "Kitchen counter burn mark",
+    "reason": "Removed after verification failed"
+   }
+  ],
+  "resident_message": "Thank you for living with us. We inspected the unit after you moved out and listed each charge below with the photo or invoice behind it. You can dispute any line by replying to this message."
+ },
+ "reason": "All checks passed",
+ "lines": [
+  {
+   "item": "Hole in hallway drywall about 4 inches",
+   "amount": 220.0,
+   "category": "damage",
+   "photos": true,
+   "invoice": true,
+   "pre_existing": false,
+   "evidence_ids": [
+    "PH-1",
+    "INV-1"
+   ],
+   "reasoning": "Invoice amount"
+  }
+ ],
+ "excluded": [
+  {
+   "item": "Cracked bathroom tile near tub",
+   "reason": "Removed after verification failed"
+  },
+  {
+   "item": "Kitchen counter burn mark",
+   "reason": "Removed after verification failed"
+  }
+ ],
+ "deduction_total": 220.0,
+ "refund": 1280.0,
+ "balance_owed": 0.0,
+ "due_date": "2026-12-18",
+ "deadline_reason": "CO: 30 days after move-out -> due 2026-12-18 (C.R.S. \u00a7 38-12-103)",
+ "statute": "C.R.S. \u00a7 38-12-103",
+ "warnings": [],
+ "resident_message": "Thank you for living with us. We inspected the unit after you moved out and listed each charge below with the photo or invoice behind it. You can dispute any line by replying to this message.",
+ "idempotency_key": "refund-D90003"
+}

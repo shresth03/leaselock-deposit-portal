@@ -1,0 +1,8 @@
+{
+ "_note": "Sample display details for the demo cases (fictional people).",
+ "D90001": {"resident": "Maya Torres",  "unit": "214", "property": "Bayview Homes",        "city": "Oakland, CA",   "refund_to": "Card ••4242", "lease": "Nov 1, 2025 – Oct 31, 2026", "forwarding": "88 Harbor Way, Alameda, CA 94501"},
+ "D90002": {"resident": "Ben Okafor",   "unit": "0907","property": "Lone Star Living",     "city": "Richardson, TX","refund_to": "Card ••4242", "lease": "Dec 1, 2025 – Nov 30, 2026"},
+ "D90003": {"resident": "Grace Lin",    "unit": "1310","property": "Summit Apartments",    "city": "Denver, CO",    "refund_to": "Card ••4242", "lease": "Nov 15, 2025 – Nov 14, 2026", "forwarding": "410 Pine St, Boulder, CO 80302"},
+ "D90004": {"resident": "Sam Whitfield","unit": "502", "property": "Summit Apartments",    "city": "Tacoma, WA",    "refund_to": "Card ••4242", "lease": "Dec 1, 2025 – Nov 27, 2026", "forwarding": "19 Cedar Ave, Olympia, WA 98501"},
+ "D90005": {"resident": "Leo Brennan",  "unit": "3B",  "property": "Bayview Homes",        "city": "Brooklyn, NY",  "refund_to": "Card ••4242", "lease": "Nov 1, 2025 – Oct 31, 2026", "forwarding": "7 Prospect Pl, Brooklyn, NY 11217"}
+}

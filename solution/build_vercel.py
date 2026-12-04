@@ -1,0 +1,69 @@
+"""Build ../deploy: the minimum the hosted portal needs, nothing else (no .venv, uploads, n8n, UiPath, keys).
+
+  python build_vercel.py          then: cd ../deploy && vercel deploy --prod
+"""
+import shutil, subprocess, sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE.parent / "deploy"
+CODE = ["portal_server.py", "ai_statement.py", "inspections.py", "owner_payouts.py", "payouts.py", "reconcile.py", "rules.py", "alerts.py"]
+SKIP_DATA = {"inspection_media", "uipath", "mock_pms.json", "demo_inbox.jsonl", "alert_state.json"}
+
+WRAPPER = '''"""Vercel entry point. Copies the bundled app to /tmp (the only writable place) and serves it in hosted mode."""
+import os, shutil, sys
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parent.parent / "app"
+DST = Path("/tmp/leaselock")
+if not (DST / "solution" / "portal_server.py").exists():
+    shutil.copytree(SRC, DST, dirs_exist_ok=True)
+os.environ["PORTAL_HOSTED"] = "1"
+os.environ.setdefault("PORTAL_MAX_UPLOAD", "4000000")      # Vercel caps request bodies at 4.5 MB
+for k in ("STRIPE_SECRET_KEY", "PORTAL_LIVE", "ANTHROPIC_API_KEY"):
+    os.environ.pop(k, None)                                 # hosted demo: offline payments and offline drafter only
+sys.path.insert(0, str(DST / "solution"))
+import portal_server  # noqa: E402
+
+
+class handler(portal_server.Handler):
+    pass
+'''
+
+VERCEL_JSON = '''{
+  "functions": {"api/index.py": {"includeFiles": "app/**", "maxDuration": 30}},
+  "rewrites": [{"source": "/(.*)", "destination": "/api/index"}],
+  "headers": [{"source": "/(.*)", "headers": [
+    {"key": "Referrer-Policy", "value": "same-origin"},
+    {"key": "Strict-Transport-Security", "value": "max-age=31536000"}]}]
+}
+'''
+
+
+def main():
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    app = OUT / "app" / "solution"
+    (app / "portal").mkdir(parents=True)
+    for f in CODE:
+        shutil.copy2(HERE / f, app / f)
+    shutil.copy2(HERE / "portal" / "index.html", app / "portal" / "index.html")
+    shutil.copytree(HERE / "data", app / "data", ignore=lambda d, names: [n for n in names if n in SKIP_DATA and Path(d) == HERE / "data"])
+    (OUT / "app" / "research").mkdir()
+    shutil.copy2(HERE.parent / "research" / "state-deposit-rules.json", OUT / "app" / "research" / "state-deposit-rules.json")
+    # start from a clean demo state
+    subprocess.run([sys.executable, "-c", "import portal_server as p, contextlib, io\nwith contextlib.redirect_stdout(io.StringIO()): p.reset()"],
+                   cwd=app, check=True)
+    for p in app.rglob("__pycache__"):
+        shutil.rmtree(p)
+    (OUT / "api").mkdir()
+    (OUT / "api" / "index.py").write_text(WRAPPER)
+    (OUT / "vercel.json").write_text(VERCEL_JSON)
+    (OUT / "requirements.txt").write_text("# standard library only\n")
+    (OUT / ".vercelignore").write_text("__pycache__\n*.pyc\n.env*\n")
+    files = [p for p in OUT.rglob("*") if p.is_file()]
+    print(f"Built {OUT}: {len(files)} files, {sum(p.stat().st_size for p in files) / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    main()

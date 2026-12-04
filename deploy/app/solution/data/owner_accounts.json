@@ -1,0 +1,11 @@
+{
+ "_note": "Sample owners. stripe_account: the owner's Stripe Connect account id. Offline mode uses the acct_off_ ids; for Stripe test mode, create test connected accounts in your Stripe dashboard and paste their acct_ ids here.",
+ "dispute_window_days": 14,
+ "owners": {
+  "Bayview Homes LLC":     {"stripe_account": "acct_off_bayview"},
+  "Lone Star Living LP":   {"stripe_account": "acct_off_lonestar"},
+  "Summit Apartments LP":  {"stripe_account": "acct_off_summit"}
+ },
+ "cases": {"D90001": "Bayview Homes LLC", "D90002": "Lone Star Living LP", "D90003": "Summit Apartments LP",
+           "D90004": "Summit Apartments LP", "D90005": "Bayview Homes LLC"}
+}

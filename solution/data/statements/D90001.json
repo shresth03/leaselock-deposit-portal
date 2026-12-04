@@ -1,0 +1,92 @@
+{
+ "case_id": "D90001",
+ "state": "CA",
+ "deposit": 2000,
+ "drafter": "draft_offline",
+ "attempts": [
+  {
+   "attempt": 1,
+   "blocks": [
+    "Line 2 (Oven left very dirty): CA requires photos for repair/cleaning deductions (Cal. Civ. Code \u00a7 1950.5)"
+   ],
+   "warnings": [
+    "Line 2 (Oven left very dirty): no invoice; $75.00 is an AI estimate the manager must confirm"
+   ]
+  },
+  {
+   "attempt": 2,
+   "blocks": [],
+   "warnings": []
+  }
+ ],
+ "status": "READY_FOR_PM_APPROVAL",
+ "draft": {
+  "deductions": [
+   {
+    "item": "Living room carpet has a large red wine stain, needs professional cleaning",
+    "category": "cleaning",
+    "amount": 180.0,
+    "evidence_ids": [
+     "PH-1",
+     "INV-1"
+    ],
+    "pre_existing": false,
+    "reasoning": "Invoice amount"
+   }
+  ],
+  "excluded_items": [
+   {
+    "item": "Bedroom door scuff (same as move-in).",
+    "reason": "Normal wear and tear or matches move-in"
+   },
+   {
+    "item": "Two nail holes in living room wall, normal for a 12-month stay.",
+    "reason": "Normal wear and tear or matches move-in"
+   },
+   {
+    "item": "Oven left very dirty",
+    "reason": "Removed after verification failed"
+   }
+  ],
+  "resident_message": "Thank you for living with us. We inspected the unit after you moved out and listed each charge below with the photo or invoice behind it. You can dispute any line by replying to this message."
+ },
+ "reason": "All checks passed",
+ "lines": [
+  {
+   "item": "Living room carpet has a large red wine stain, needs professional cleaning",
+   "amount": 180.0,
+   "category": "cleaning",
+   "photos": true,
+   "invoice": true,
+   "pre_existing": false,
+   "evidence_ids": [
+    "PH-1",
+    "INV-1"
+   ],
+   "reasoning": "Invoice amount"
+  }
+ ],
+ "excluded": [
+  {
+   "item": "Bedroom door scuff (same as move-in).",
+   "reason": "Normal wear and tear or matches move-in"
+  },
+  {
+   "item": "Two nail holes in living room wall, normal for a 12-month stay.",
+   "reason": "Normal wear and tear or matches move-in"
+  },
+  {
+   "item": "Oven left very dirty",
+   "reason": "Removed after verification failed"
+  }
+ ],
+ "deduction_total": 180.0,
+ "refund": 1820.0,
+ "balance_owed": 0.0,
+ "due_date": "2026-12-11",
+ "deadline_reason": "CA: 21 days after move-out -> due 2026-12-11 (Cal. Civ. Code \u00a7 1950.5)",
+ "statute": "Cal. Civ. Code \u00a7 1950.5",
+ "warnings": [],
+ "resident_message": "Thank you for living with us. We inspected the unit after you moved out and listed each charge below with the photo or invoice behind it. You can dispute any line by replying to this message.",
+ "idempotency_key": "refund-D90001"
+}

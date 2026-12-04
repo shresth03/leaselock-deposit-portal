@@ -1,0 +1,17 @@
+QueueId,LeaseId,EntryType,Amount,Date,Reference,Memo
+Q001,D00009,Deposit received,2000.00,2026-08-06,CHK-D00009,Cashier's check #40211
+Q002,D00015,Deposit received,500.00,2026-10-20,CHK-D00015,Cashier's check #40212
+Q003,D00060,Deposit received,1400.00,2025-10-13,CHK-D00060,Cashier's check #40213
+Q004,D00061,Deposit received,1000.00,2025-07-19,CHK-D00061,Cashier's check #40214
+Q005,D00066,Deposit received,750.00,2025-04-09,CHK-D00066,Cashier's check #40215
+Q006,D00077,Deposit received,750.00,2025-12-22,CHK-D00077,Cashier's check #40216
+Q007,D90001,Deposit refund,1820.00,2026-12-02,RF-D90001,Move-out refund - Stripe key refund-D90001
+Q008,D90001,Deduction to owner,180.00,2026-12-02,DED-D90001,Move-out deductions per approved statement
+Q009,D90002,Deposit refund,1115.00,2026-12-02,RF-D90002,Move-out refund - Stripe key refund-D90002
+Q010,D90002,Deduction to owner,85.00,2026-12-02,DED-D90002,Move-out deductions per approved statement
+Q011,D90003,Deposit refund,1280.00,2026-12-02,RF-D90003,Move-out refund - Stripe key refund-D90003
+Q012,D90003,Deduction to owner,220.00,2026-12-02,DED-D90003,Move-out deductions per approved statement
+Q013,D90004,Deduction to owner,1000.00,2026-12-02,DED-D90004,Move-out deductions per approved statement
+Q014,D99999,Deposit received,900.00,2026-12-01,CHK-D99999,Lease id typo (does not exist)
+Q015,D00009,Deposit refund,-50.00,2026-12-01,RF-NEG-1,Negative amount (bad source data)
+Q016,D00009,Deposit received,2000.00,2026-08-06,CHK-D00009,Cashier's check #40211 (same check scanned twice)

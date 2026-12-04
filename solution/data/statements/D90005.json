@@ -1,0 +1,9 @@
+{
+ "case_id": "D90005",
+ "state": "NY",
+ "deposit": 2500,
+ "drafter": "draft_offline",
+ "attempts": [],
+ "status": "ESCALATE_LEGAL",
+ "reason": "Deadline already passed (NY: 14 days after move-out -> due 2026-11-24 (N.Y. Gen. Oblig. Law \u00a7\u00a7 7-103, 7-108)). Penalty exposure up to 2x; no AI draft"
+}
