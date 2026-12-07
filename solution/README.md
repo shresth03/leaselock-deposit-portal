@@ -32,7 +32,7 @@ python3 reconcile.py            # writes data/reconciliation_exceptions.csv; exi
 python3 ai_statement.py         # AI step on 5 sample move-outs (offline stand-in, no key needed)
 .venv/bin/python ai_statement.py --live   # same, with Claude (needs ANTHROPIC_API_KEY)
 python3 eval.py                 # 70 labeled cases (24 rules + 12 AI + 8 payments + 5 alerts + 8 policy + 5 PMS + 8 owner payout); exit 0 = all pass
-python3 e2e_check.py            # 37-step end-to-end workflow against the running portal (add URL + passcode for the hosted demo)
+python3 e2e_check.py            # 55-step end-to-end workflow against the running portal (add URL + passcode for the hosted demo)
 python3 rules.py > data/state_rules_structured.csv
 ```
 No installs needed for offline mode (standard-library Python 3.10+). Live Claude / Stripe: use the project venv (`.venv/bin/pip install anthropic stripe streamlit pandas`; already installed) and run `.venv/bin/streamlit run app.py`.
@@ -170,6 +170,18 @@ Styled after the team's portal mocks. Three views, switched from the top bar: **
 python3 portal_server.py            # http://127.0.0.1:8600 ; switch roles from the avatar menu (top right)
 ```
 Enforced server-side: every edit re-checked against the state's rules; failing statements can't be submitted or approved; only the community manager approves, and not their own submission; approving twice never sends two refunds; local-only (127.0.0.1, same-origin POSTs with a custom header). The older Streamlit screen (`app.py`) still works but is superseded.
+
+## Background agents (`agent_runner.py`)
+The four core agents run on their own schedule, without anyone pressing a button. Each run is logged in `data/agent_runs.json` and shown on the Agents page (status, last run, next run, run log).
+
+| Agent | Every | What a run does |
+|---|---|---|
+| Compliance guard | 15 min (and inline at every step) | Sweeps every deposit and statement against its state's law |
+| Statement drafting | 15 min | Drafts any move-out statement without a draft; the guard re-checks it |
+| Reconciliation | 24 h | Re-runs `reconcile.py` (ledger vs. escrow bank) and explains each gap |
+| Policy watch | 14 days | Runs `policy_watch.py` against the official statute pages and flags changes |
+
+Local: `portal_server.py` starts the runner thread (`--no-agents` turns it off). Hosted on Vercel: a daily cron calls `/api/agents/tick` (only with the project's `CRON_SECRET` env var as a Bearer token; without it the call is refused), and page loads catch up the three fast agents when overdue. By hand: `python3 agent_runner.py [--all]`. No run moves money or changes a deposit record.
 
 ## UiPath bot (`uipath/`, `mock_pms.py`)
 The bot posts offline cashier's-check deposits and approved move-out settlements into a **mock property-management system** (a local web page standing in for Yardi/RealPage, which often lack an API for this). It types into the form, never posts twice, and records an exception plus a screenshot for bad rows. See `uipath/README.md` for Windows setup, a demo script and a hand-build fallback.

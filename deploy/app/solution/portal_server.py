@@ -992,7 +992,8 @@ def _gw_name():
 
 
 STATE_FILES = [APPROVALS, OVERRIDES, AUDIT, WORKFLOW, payouts.PAYOUTS, payouts.OfflineGateway.STORE, owner_payouts.DISPUTES,
-               MOVEIN_STATE, insp.STORE]                # everything a demo session changes (plus the demo date and uploads)
+               MOVEIN_STATE, insp.STORE, DATA / "agent_runs.json"]   # everything a demo session changes (plus the demo date and uploads)
+CRON_SECRET = os.environ.get("CRON_SECRET", "") if HOSTED else ""   # Vercel sends it as a Bearer token on cron calls
 
 
 def _set_extra(x):
@@ -1064,6 +1065,11 @@ class Handler(BaseHTTPRequestHandler):
             if k == "pp" and __import__("hmac").compare_digest(v, SESSION):
                 return True
         return False
+
+    def _cron_ok(self, p):
+        """The Vercel cron may call the agent tick (and nothing else) with the project's CRON_SECRET."""
+        got = self.headers.get("Authorization") or ""
+        return bool(CRON_SECRET) and p == "/api/agents/tick" and __import__("hmac").compare_digest(got, f"Bearer {CRON_SECRET}")
 
     def _copy(self):
         """Which demo copy this browser works on: the "copy" cookie the page sets; scripts without it share "main"."""
@@ -1161,7 +1167,7 @@ class Handler(BaseHTTPRequestHandler):
             bad = parse_qs(urlsplit(self.path).query).get("e") == ["1"]
             err = '<div class="e">That passcode didn\'t work.</div>' if bad else ""
             return self._send(200, LOGIN_PAGE.replace("ERR", err).encode(), "text/html")
-        if not self._authed():
+        if not self._authed() and not self._cron_ok(p):
             if p.startswith("/api/") or p.startswith("/media/"):
                 return self._send(401, {"error": "Sign in again"})
             return self._redirect("/login")
@@ -1181,6 +1187,12 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"})
 
     def _api_get(self, p):
+        if HOSTED and p != "/api/agents/tick":      # serverless: no background thread, so catch up overdue fast agents here
+            try:
+                import agent_runner
+                agent_runner.run_due(sys.modules[__name__], only=agent_runner.FAST, trigger="tick")
+            except Exception as e:
+                sys.stderr.write(f"[agents] catch-up error: {type(e).__name__}\n")
         try:
             if p == "/api/dashboard":
                 return self._send(200, dashboard())
@@ -1189,8 +1201,13 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/payments":
                 return self._send(200, payments())
             if p == "/api/agents":
-                import agents
-                return self._send(200, agents.overview(sys.modules[__name__]))
+                import agents, agent_runner
+                P = sys.modules[__name__]
+                return self._send(200, {**agents.overview(P), "running": agent_runner.status(P), "log": agent_runner.log(P)[:25]})
+            if p == "/api/agents/tick":
+                import agent_runner
+                ran = agent_runner.run_due(sys.modules[__name__], trigger="cron" if self._cron_ok(p) else "tick")
+                return self._send(200, {"ran": ran})
             m = re.fullmatch(r"/api/agents/([a-z_]+)", p)
             if m:
                 import agents
@@ -1328,4 +1345,8 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 8600
     print(f"Deposit portal on http://127.0.0.1:{port}")
+    if "--no-agents" not in sys.argv:
+        import agent_runner
+        agent_runner.start_thread(sys.modules[__name__])
+        print("Core agents running in the background (compliance guard, statement drafting, reconciliation, policy watch)")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

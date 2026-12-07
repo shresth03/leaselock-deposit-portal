@@ -1,5 +1,6 @@
 {
-  "functions": {"api/index.py": {"includeFiles": "app/**", "maxDuration": 30}},
+  "functions": {"api/index.py": {"includeFiles": "app/**", "maxDuration": 60}},
+  "crons": [{"path": "/api/agents/tick", "schedule": "0 11 * * *"}],
   "rewrites": [{"source": "/:path*", "destination": "/api/index?__p=/:path*"}],
   "headers": [{"source": "/(.*)", "headers": [
     {"key": "Referrer-Policy", "value": "same-origin"},

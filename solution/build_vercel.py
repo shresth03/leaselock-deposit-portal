@@ -8,7 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "deploy"
-CODE = ["portal_server.py", "ai_statement.py", "inspections.py", "owner_payouts.py", "payouts.py", "reconcile.py", "rules.py", "alerts.py", "kvsync.py", "agents.py", "assistant.py"]
+CODE = ["portal_server.py", "ai_statement.py", "inspections.py", "owner_payouts.py", "payouts.py", "reconcile.py", "rules.py", "alerts.py", "kvsync.py", "agents.py", "assistant.py", "agent_runner.py", "policy_watch.py"]
 SKIP_DATA = {"inspection_media", "uipath", "mock_pms.json", "demo_inbox.jsonl", "alert_state.json"}
 
 WRAPPER = '''"""Vercel entry point. Copies the bundled app to /tmp (the only writable place) and serves it in hosted mode."""
@@ -43,7 +43,8 @@ class handler(portal_server.Handler):
 '''
 
 VERCEL_JSON = '''{
-  "functions": {"api/index.py": {"includeFiles": "app/**", "maxDuration": 30}},
+  "functions": {"api/index.py": {"includeFiles": "app/**", "maxDuration": 60}},
+  "crons": [{"path": "/api/agents/tick", "schedule": "0 11 * * *"}],
   "rewrites": [{"source": "/:path*", "destination": "/api/index?__p=/:path*"}],
   "headers": [{"source": "/(.*)", "headers": [
     {"key": "Referrer-Policy", "value": "same-origin"},

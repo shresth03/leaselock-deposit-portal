@@ -973,12 +973,22 @@ const BANKWHY = {MISSING_IN_BANK: "In the ledger, never reached the bank", AMOUN
 
 // ---------- agents
 const AGI = {compliance_guard: "shield", statement_drafter: "out", reconciliation: "bank", policy_watch: "law", payment_exceptions: "pay", dispute_review: "ok", resident_assistant: "chat", move_out_coordinator: "cal"};
+const AGO = t => { const d = Math.max(0, Date.now() / 1000 - t); return d < 60 ? "just now" : d < 3600 ? `${Math.round(d / 60)} min ago` : d < 86400 ? `${Math.round(d / 3600)} h ago` : `${Math.round(d / 86400)} days ago`; };
+const NEXT = s => s <= 0 ? "due now" : s < 3600 ? `in ${Math.ceil(s / 60)} min` : s < 86400 ? `in ${Math.round(s / 3600)} h` : `in ${Math.round(s / 86400)} days`;
+const FOUND = f => Object.entries(f || {}).filter(([k]) => k).map(([k, n]) => `${n} ${k}`).join(" · ");
+const TRIG = {schedule: "on schedule", cron: "daily cron", tick: "catch-up", manual: "by hand"};
+function runLine(a, R) {
+  const r = R && R[a.id]; if (!r) return "";
+  const l = r.last;
+  return `<div class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0 8px"><span style="width:8px;height:8px;border-radius:50%;background:${l && l.ok === false ? "var(--red,#C2392B)" : "var(--green)"};display:inline-block"></span>
+    <b>Running</b><span class="muted">· ${esc(r.schedule)} · ${l ? `last run ${AGO(l.t)}${l.ok === false ? " (failed)" : ""} · next ${NEXT(r.next_in)}` : "first run starting"}</span></div>`;
+}
 const RESC = r => /^(Block|Mismatch|Payment failed|Refund failed|Error|Escalated|Installment late)$/.test(r) ? "c-red" : /^(Warn|Needs a person|Needs review|Address needed|Inspection open|Deadline soon|Open|Watching)$/.test(r) ? "c-amber" : /^(Pass|Pre-filled|No change)$/.test(r) ? "c-green" : "c-grey";
 async function pageAgents() {
   const h0 = here(), o = await run(() => api("/api/agents")); if (!o || here() !== h0) return;
   const sel = (h0.match(/[?&]a=([a-z_]+)/) || [])[1] || S.agent || "compliance_guard"; S.agent = sel;
   const card = a => `<div class="card ag ${a.tier === "next" ? "next" : ""} ${a.id === sel ? "sel" : ""}">
-    <div class="hd"><span class="ico">${ICO(IC[AGI[a.id]], 18)}</span><div style="flex:1"><b>${esc(a.name)}</b><div class="small muted">${esc(a.role)}</div></div>${a.tier === "core" ? chip(["Core", "c-green"]) : chip(["Roadmap", "c-grey"])}</div>
+    <div class="hd"><span class="ico">${ICO(IC[AGI[a.id]], 18)}</span><div style="flex:1"><b>${esc(a.name)}</b><div class="small muted">${esc(a.role)}</div></div>${a.tier === "core" ? "" : chip(["Prototype", "c-grey"])}</div>${a.tier === "core" ? runLine(a, o.running) : ""}
     <div class="meta"><span>Runs</span><span>${esc(a.runs)}</span><span>Uses</span><span>${esc(a.uses)}</span><span>AI or rules</span><span>${esc(a.ai)}</span><span>Signs off</span><span>${esc(a.signs)}</span></div>
     <div class="res">${esc(a.summary)}</div>
     <div><button class="btn ${a.id === sel ? "pri" : ""}" style="margin-top:4px" onclick="runAgent('${a.id}')">▶ Run now</button></div></div>`;
@@ -987,8 +997,10 @@ async function pageAgents() {
     <div class="card pad small" style="margin:18px 0 22px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>How they connect:</b>
       ${["Policy change", "updates the rules engine", "Compliance guard", "checks every step", "Statement drafting", "drafts, guard re-checks", "Reconciliation", "proves money is there"].map((x, i) => i % 2 ? `<span class="muted">→ ${x} →</span>` : chip([x, "c-green"])).join(" ")}
       <span class="muted">· Supported by the deadline watchdog, n8n alerts and Celonis process mining.</span></div>
-    <div class="sec"><h2>Core: built for the demo</h2></div><div class="agrid">${core.map(card).join("")}</div>
-    <div class="sec" style="margin-top:30px"><h2>Roadmap: next</h2><span class="muted small">Working prototypes on sample data</span></div><div class="agrid">${nxt.map(card).join("")}</div>
+    <div class="sec"><h2>Running in the background</h2><span class="muted small">On a schedule, without anyone pressing a button</span></div><div class="agrid">${core.map(card).join("")}</div>
+    <div class="sec" style="margin-top:30px"><h2>Prototypes</h2><span class="muted small">Run when you press Run now, on sample data</span></div><div class="agrid">${nxt.map(card).join("")}</div>
+    <div class="sec" style="margin-top:30px"><h2>Run log</h2><span class="muted small">The last ${o.log.length} background runs</span></div>
+    <div class="card">${o.log.length ? `<table><thead><tr><th>When</th><th>Agent</th><th>Started</th><th>Found</th><th>Took</th></tr></thead><tbody>${o.log.map(e => `<tr class="click" onclick="runAgent('${e.agent}')"><td>${AGO(e.t)}</td><td>${e.ok === false ? chip([e.name, "c-red"]) : esc(e.name)}</td><td class="muted">${esc(TRIG[e.trigger] || e.trigger)}</td><td class="small">${esc(e.ok === false ? e.summary : (FOUND(e.found) || e.summary))}</td><td class="muted">${(e.ms / 1000).toFixed(1)} s</td></tr>`).join("")}</tbody></table>` : `<div class="empty">The first runs start within a minute.</div>`}</div>
     <div class="sec" style="margin-top:30px" id="agent-out-h"><h2>Results</h2></div><div id="agent-out"><div class="empty">Running…</div></div>`;
   showAgent(sel);
 }
