@@ -7,6 +7,10 @@ How it works: every instance keeps working on its own files. Before a request it
 from the store if the store's version moved; after a request it pushes the state files that changed.
 Writers take a short lock in the store, so two instances never interleave a read-modify-write.
 Uploaded photos are stored once each (base64) and fetched only when an instance needs to serve them.
+
+Demo copies: each browser works on its own copy (keys "ll:<copy>:..."), so two people can run demos at once
+without resetting each other. An instance swaps its local files to the copy a request belongs to; a copy
+that doesn't exist yet starts from the seed data. Copies nobody touches for TTL seconds expire.
 """
 from __future__ import annotations
 import base64, hashlib, json, os, time, uuid
@@ -14,6 +18,7 @@ import urllib.request
 from pathlib import Path
 
 PREFIX = "ll:"
+TTL = 2 * 24 * 3600                 # an unused demo copy disappears after 2 days
 
 
 class KV:
@@ -52,12 +57,19 @@ def from_env() -> KV | None:
 
 
 class Sync:
-    def __init__(self, kv: KV, files: list[Path], media: Path, get_extra, set_extra, on_change):
+    def __init__(self, kv: KV, files: list[Path], media: Path, get_extra, set_extra, on_change, on_empty):
         self.kv, self.files, self.media = kv, files, media
-        self.get_extra, self.set_extra, self.on_change = get_extra, set_extra, on_change
+        self.get_extra, self.set_extra, self.on_change, self.on_empty = get_extra, set_extra, on_change, on_empty
         self.ver = None                    # store version this instance last matched
         self.index: list[str] = []         # media paths in the store
         self.token = None
+        self.copy = None                   # demo copy whose state is in the local files
+        self.p = PREFIX + "main:"
+
+    def use(self, copy: str):
+        """Point at one demo copy. The next pull reloads the local files if they hold another copy."""
+        if copy != self.copy:
+            self.p, self.ver = f"{PREFIX}{copy}:", None
 
     # ---------- local snapshot
     def _hashes(self) -> dict[str, str | None]:
@@ -80,25 +92,29 @@ class Sync:
         self.token = uuid.uuid4().hex
         end = time.time() + wait
         while time.time() < end:
-            if self.kv.cmd("SET", PREFIX + "lock", self.token, "NX", "PX", "20000") == "OK":
+            if self.kv.cmd("SET", self.p + "lock", self.token, "NX", "PX", "20000") == "OK":
                 return True
             time.sleep(0.08)
         raise RuntimeError("The demo is busy; try again in a moment")
 
     def unlock(self):
         try:
-            if self.kv.cmd("GET", PREFIX + "lock") == self.token:
-                self.kv.cmd("DEL", PREFIX + "lock")
+            if self.kv.cmd("GET", self.p + "lock") == self.token:
+                self.kv.cmd("DEL", self.p + "lock")
         finally:
             self.token = None
 
     # ---------- pull / push
     def pull(self):
-        ver = self.kv.cmd("GET", PREFIX + "ver")
-        if ver is None or ver == self.ver:
+        copy = self.p[len(PREFIX):-1]
+        ver = self.kv.cmd("GET", self.p + "ver")
+        if ver is not None and ver == self.ver and copy == self.copy:
             return
-        blob = self.kv.cmd("GET", PREFIX + "state")
-        if blob is None:
+        blob = self.kv.cmd("GET", self.p + "state") if ver is not None else None
+        if blob is None:                                # new (or expired) copy: start from the seed data
+            if copy != self.copy:
+                self.on_empty()
+                self.index, self.copy, self.ver = [], copy, None
             return
         st = json.loads(blob)
         for f in self.files:
@@ -110,7 +126,7 @@ class Sync:
                 f.write_text(body)
         self.set_extra(st.get("extra") or {})
         self.index = st.get("media", [])
-        self.ver = ver
+        self.ver, self.copy = ver, copy
         self.on_change()
 
     def begin(self):
@@ -128,9 +144,9 @@ class Sync:
             removed |= set(self.index)
             self.index = []
         for rel in sorted(added):
-            cmds.append(["SET", PREFIX + "m:" + rel, base64.b64encode((self.media / rel).read_bytes()).decode()])
+            cmds.append(["SET", self.p + "m:" + rel, base64.b64encode((self.media / rel).read_bytes()).decode(), "EX", str(TTL)])
         for rel in sorted(removed):
-            cmds.append(["DEL", PREFIX + "m:" + rel])
+            cmds.append(["DEL", self.p + "m:" + rel])
         self.index = sorted((set(self.index) | added) - removed)
         files = {}
         for f in self.files:
@@ -138,11 +154,12 @@ class Sync:
                 files[f.name] = f.read_text()
             except FileNotFoundError:
                 files[f.name] = None
-        cmds.append(["SET", PREFIX + "state", json.dumps({"files": files, "extra": self.get_extra(), "media": self.index})])
-        cmds.append(["INCR", PREFIX + "ver"])
+        cmds.append(["SET", self.p + "state", json.dumps({"files": files, "extra": self.get_extra(), "media": self.index}), "EX", str(TTL)])
+        cmds += [["EXPIRE", self.p + "m:" + rel, str(TTL)] for rel in self.index if rel not in added]
         for i in range(0, len(cmds), 8):               # keep each request well under the store's size limit
-            res = self.kv.pipe(cmds[i:i + 8])
-        self.ver = str(res[-1])
+            self.kv.pipe(cmds[i:i + 8])
+        ver, _ = self.kv.pipe([["INCR", self.p + "ver"], ["EXPIRE", self.p + "ver", str(TTL)]])
+        self.ver, self.copy = str(ver), self.p[len(PREFIX):-1]
         return True
 
     def ensure_media(self, rid: str, iid: str):
@@ -150,7 +167,7 @@ class Sync:
         rel = next((r for r in self.index if r.startswith(f"{rid}/{iid}.")), None)
         if not rel or (self.media / rel).exists():
             return
-        data = self.kv.cmd("GET", PREFIX + "m:" + rel)
+        data = self.kv.cmd("GET", self.p + "m:" + rel)
         if data:
             (self.media / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.media / rel).write_bytes(base64.b64decode(data))

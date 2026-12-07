@@ -371,6 +371,19 @@ tr.tour-hl td{background:#FFF4CC !important}tr.tour-hl td:first-child{box-shadow
 <script>
 "use strict";
 const KEYS = `role="radio" tabindex="0" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}"`;
+// Demo copy: each browser gets its own copy of the sample data on the hosted demo, so several people can
+// run demos at once. ?copy=<id> joins someone else's copy (to watch the same screens).
+const COPY_ID = (() => {
+  const q = new URLSearchParams(location.search).get("copy"), ok = v => /^[a-z0-9]{6,16}$/.test(v || "");
+  let id = ok(q) ? q : (document.cookie.match(/(?:^|; )copy=([a-z0-9]{6,16})/) || [])[1];
+  if (!ok(id)) id = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => b.toString(16).padStart(2, "0")).join("");
+  document.cookie = `copy=${id}; Path=/; SameSite=Strict; Max-Age=172800${location.protocol === "https:" ? "; Secure" : ""}`;
+  if (q) history.replaceState(null, "", location.pathname + location.hash);
+  return id;
+})();
+function shareCopy() { const u = `${location.origin}/?copy=${COPY_ID}${location.hash}`;
+  (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast("Link copied. Whoever opens it sees and changes this same copy."), () => toast(u)); }
+function newCopy() { document.cookie = "copy=; Path=/; Max-Age=0"; location.href = "/#/dashboard"; }
 const S = {role: localStorage.getItem("role") || "agent", dash: null, cur: null, edit: {}, adding: false, menu: false, qform: false};
 const ROLE = {agent: ["Leasing agent", "Demo user", "LA", "ag"], manager: ["Community manager", "Demo user", "CM", ""]};
 
@@ -456,7 +469,9 @@ function chrome(active) {
   document.getElementById("prof").innerHTML = `<div class="av ${who[3] === "ag" ? "ag" : ""}" style="${avStyle}">${esc(who[2])}</div><div class="nm">${esc(who[0])}</div><div class="rl">${esc(who[1])}</div>
     <div class="menu ${S.menu ? "open" : ""}" onclick="event.stopPropagation()">${v === "pm" ? `<div class="lbl">Signed in as</div>
       <button onclick="setRole('agent')">${S.role === "agent" ? "✓ " : ""}Alex Morgan · Leasing agent</button><button onclick="setRole('manager')">${S.role === "manager" ? "✓ " : ""}Priya Shah · Community manager</button><div class="sep"></div>` : ""}
-      <button onclick="S.menu=false;demoPick()">▶ Run a demo</button><button onclick="S.menu=false;resetDemo()">Reset demo data</button></div>`;
+      <button onclick="S.menu=false;demoPick()">▶ Run a demo</button><button onclick="S.menu=false;resetDemo()">Reset demo data</button>
+      ${S.dash && S.dash.copy ? `<div class="sep"></div><div class="lbl">Your demo copy · ${esc(S.dash.copy)}</div><div class="small muted" style="padding:0 12px 6px;max-width:250px">Your own sample data. Others' demos and resets don't touch it.</div>
+        <button onclick="S.menu=false;shareCopy()">Copy link to share this copy</button><button onclick="newCopy()">Start a fresh copy</button>` : ""}</div>`;
   document.getElementById("prof").onclick = e => { e.stopPropagation(); S.menu = !S.menu; chrome(active); };
   document.getElementById("views").innerHTML = VIEWS.map(([k, t]) => `<button data-k="${k}" class="${k === v ? "on" : ""}" onclick="setView('${k}')">${t}</button>`).join("");
   document.body.dataset.side = v;
@@ -1319,7 +1334,7 @@ function renderTour() {
   const t = S.tour;
   if (t.uc == null) {
     el.innerHTML = `<div class="th">Guided demo <button class="btn ghost" onclick="tourClose()" aria-label="Close">✕</button></div><div class="tb">
-      <div class="small muted" style="margin-bottom:10px">Pick a use case. It resets the demo data, then walks through each screen; the button does each step for you.</div>
+      <div class="small muted" style="margin-bottom:10px">Pick a use case. It resets ${S.dash && S.dash.copy ? "your own copy of the demo data (no one else's)" : "the demo data"}, then walks through each screen; the button does each step for you.</div>
       ${USE_CASES.map((u, i) => `<button class="uc" onclick="tourStart(${i})"><span class="cap">${u.kind} · ${esc(u.who)}</span><b>${esc(u.title)}</b><span class="small muted">${u.steps.length} steps · ${[...new Set(u.steps.map(s => s.own))].map(own).join(" ")}</span></button>`).join("")}
       <div class="cap" style="margin:16px 0 6px">Who owns each step</div>
       <table class="lifecycle">${LIFECYCLE.map(([k, a, b], i) => `<tr><td>${i + 1}</td><td><b>${esc(a)}</b><div class="small muted">${esc(b)}</div></td><td class="r">${own(k)}</td></tr>`).join("")}</table></div>`;

@@ -268,3 +268,13 @@ Vercel can run the portal on several server instances at once, and each one has 
 - **Writes:** a request that writes holds a short lock in the store, so two instances never write at once.
 - **When it's on:** only when `KV_REST_API_URL` and `KV_REST_API_TOKEN` are set. Vercel's Upstash integration sets both; `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` also work. Locally neither is set, so nothing changes.
 - **How it was tested:** two instances behind a proxy that sends every request to the other instance. The end-to-end check passed 55/55 in three runs, the regression checks passed 35/35, and all four demo use cases ran clean.
+
+### Demo copies: several people at once
+
+Each browser works on its own copy of the sample data, so two people can run ▶ Demo at the same time without resetting each other.
+
+- **How:** the page stores a random copy ID in a `copy` cookie, and the store keeps each copy under its own keys (`ll:<copy>:…`). An instance loads the right copy's files before each request. A new copy starts from the seed data.
+- **Sharing:** the profile menu shows the copy ID and has **Copy link to share this copy** (`/?copy=<id>`). Anyone who opens that link sees and changes the same copy, for example to watch a teammate's demo. **Start a fresh copy** gives a new one.
+- **Scripts:** clients without the cookie, such as `e2e_check.py`, share the `main` copy.
+- **Clean-up:** a copy nobody uses for 2 days expires from the store.
+- **Tested:** the end-to-end check passed 55/55 on `main` while another copy kept resetting and paying. Two headless browsers ran all four use cases at the same time, each in its own copy, with no errors.

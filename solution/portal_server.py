@@ -981,7 +981,7 @@ def dashboard():
                     "approvals": sum(s["stage"] == "SUBMITTED" for s in cs)},
             "live_ai": os.environ.get("PORTAL_LIVE") == "1" and bool(os.environ.get("ANTHROPIC_API_KEY")),
             "max_upload": insp.MAX_VIDEO, "hosted": HOSTED,
-            "gateway": _gw_name(), "as_of": as_of().isoformat(), "demo_date": bool(DEMO["as_of"])}
+            "gateway": _gw_name(), "as_of": as_of().isoformat(), "demo_date": bool(DEMO["as_of"]), "copy": COPY["id"] if SYNC else None}
 
 
 def _gw_name():
@@ -1002,7 +1002,8 @@ def _set_extra(x):
 import kvsync  # noqa: E402
 _kv = kvsync.from_env()
 SYNC = kvsync.Sync(_kv, STATE_FILES, insp.MEDIA, lambda: {"as_of": DEMO["as_of"].isoformat() if DEMO["as_of"] else None},
-                   _set_extra, _cache.clear) if _kv else None
+                   _set_extra, _cache.clear, lambda: reset()) if _kv else None
+COPY = {"id": None}                                     # demo copy of the request being served (hosted only)
 
 
 def reset():
@@ -1064,6 +1065,14 @@ class Handler(BaseHTTPRequestHandler):
                 return True
         return False
 
+    def _copy(self):
+        """Which demo copy this browser works on: the "copy" cookie the page sets; scripts without it share "main"."""
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == "copy" and re.fullmatch(r"[a-z0-9]{6,16}", v):
+                return v
+        return "main"
+
     def _redirect(self, to, cookie=None):
         self.send_response(303)
         self.send_header("Location", to)
@@ -1109,6 +1118,8 @@ class Handler(BaseHTTPRequestHandler):
         with LOCK:
             locked = False
             try:
+                COPY["id"] = self._copy()
+                SYNC.use(COPY["id"])
                 if write:
                     SYNC.lock(); locked = True
                 SYNC.pull()
@@ -1129,7 +1140,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if not write and SYNC._hashes() != before[0]:      # e.g. first-time seeding during a read
                         SYNC.lock(); locked = True
-                        if SYNC.kv.cmd("GET", kvsync.PREFIX + "ver") == SYNC.ver:
+                        if SYNC.kv.cmd("GET", SYNC.p + "ver") == SYNC.ver:
                             SYNC.push(before)
                     elif write:
                         SYNC.push(before, reset=(p == "/api/reset"))
