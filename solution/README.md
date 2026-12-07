@@ -32,6 +32,7 @@ python3 reconcile.py            # writes data/reconciliation_exceptions.csv; exi
 python3 ai_statement.py         # AI step on 5 sample move-outs (offline stand-in, no key needed)
 .venv/bin/python ai_statement.py --live   # same, with Claude (needs ANTHROPIC_API_KEY)
 python3 eval.py                 # 70 labeled cases (24 rules + 12 AI + 8 payments + 5 alerts + 8 policy + 5 PMS + 8 owner payout); exit 0 = all pass
+python3 e2e_check.py            # 37-step end-to-end workflow against the running portal (add URL + passcode for the hosted demo)
 python3 rules.py > data/state_rules_structured.csv
 ```
 No installs needed for offline mode (standard-library Python 3.10+). Live Claude / Stripe: use the project venv (`.venv/bin/pip install anthropic stripe streamlit pandas`; already installed) and run `.venv/bin/streamlit run app.py`.
