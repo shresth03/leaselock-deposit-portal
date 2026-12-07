@@ -323,7 +323,7 @@ body.navmin .lnav{width:62px}body.navmin .lnav .grp-t,body.navmin .lnav .lbl2,bo
 .kpi{position:relative;overflow:hidden}.kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
 .kpi.warn:before{background:var(--amber)}
 #tour{position:fixed;right:22px;bottom:22px;width:400px;max-height:calc(100vh - 44px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.18);z-index:40;display:none}
-#tour.open{display:block}
+#tour.open{display:block}#tour.dockl{right:auto;left:22px}
 #tour .th{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line2);font-weight:700}
 #tour .tb{padding:16px 18px}
 #tour .uc{display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
@@ -496,6 +496,16 @@ const curNav = () => { const h = location.hash; return /^#\/(ll\/)?agents/.test(
 // ---------- router
 const here = () => location.hash || "#/dashboard";
 async function route() {
+  const h = here(), app0 = document.getElementById("app"), key = () => h + "|" + ((app0.querySelector(".step,h1") || {}).textContent || "");
+  const k0 = key(), pb = app0.querySelector(".phone .body"), y = window.scrollY, py = pb ? pb.scrollTop : 0;
+  await route0();
+  if (here() === h && S.lastKey === k0 && key() === k0) {        // same screen redrawn: stay where the user was
+    window.scrollTo(0, y); const nb = app0.querySelector(".phone .body"); if (nb) nb.scrollTop = py;
+  }
+  S.lastKey = key();
+  if (S.coach) coachCheck();
+}
+async function route0() {
   const h = here(); const tok = S.tok = (S.tok || 0) + 1;
   const app = document.getElementById("app");
   try { S.dash = await api("/api/dashboard"); } catch (e) { app.innerHTML = `<div class="empty">Can't reach the portal server: ${esc(e.message)}</div>`; return; }
@@ -1310,7 +1320,7 @@ const HL = [
  [[["tr", "Leo Brennan"]], [[".banner.red"], [".card", "Summary"]], [[".stmt"], [".banner"]], [[".hero"]], [[".tile", "Statements on time"], [".chart"]]]];
 USE_CASES.forEach((u, i) => u.steps.forEach((st, j) => st.hl = (HL[i] || [])[j] || []));
 function hlFind([sel, text, all, next]) {
-  const app = document.getElementById("app");
+  const app = sel && sel[0] === "@" ? document : document.getElementById("app"); if (sel && sel[0] === "@") sel = sel.slice(1);
   let els = [...app.querySelectorAll(sel || ".card,.opt,.row,.room,tr,.banner,.pl,div")];
   if (text) els = els.filter(e => e.textContent.toLowerCase().includes(text.toLowerCase()));
   if (all) return els;
@@ -1343,7 +1353,9 @@ function renderTour() {
   el.className = "open";
   const t = S.tour;
   if (t.uc == null) {
-    el.innerHTML = `<div class="th">Guided demo <button class="btn ghost" onclick="tourClose()" aria-label="Close">✕</button></div><div class="tb">
+    el.innerHTML = `<div class="th">Start here <button class="btn ghost" onclick="tourClose()" aria-label="Close">✕</button></div><div class="tb">
+      <button class="uc" style="border-color:var(--green);background:#F2F8F5" onclick="coachStart()"><span class="cap">New here? About 3 minutes</span><b>Try it yourself</b><span class="small muted">Three short tasks: pay a deposit as a resident, send a refund as the leasing agent, approve it as the manager. You do the clicking; the panel tells you what's next.</span></button>
+      <div class="cap" style="margin:16px 0 6px">Or watch a guided demo</div>
       <div class="small muted" style="margin-bottom:10px">Pick a use case. It resets ${S.dash && S.dash.copy ? "your own copy of the demo data (no one else's)" : "the demo data"}, then walks through each screen; the button does each step for you.</div>
       ${USE_CASES.map((u, i) => `<button class="uc" onclick="tourStart(${i})"><span class="cap">${u.kind} · ${esc(u.who)}</span><b>${esc(u.title)}</b><span class="small muted">${u.steps.length} steps · ${[...new Set(u.steps.map(s => s.own))].map(own).join(" ")}</span></button>`).join("")}
       <div class="cap" style="margin:16px 0 6px">Who owns each step</div>
@@ -1378,6 +1390,92 @@ async function tourNext() {
     try { await st.do(t.ctx); } catch (e) { t.busy = false; renderTour(); return toast(e.message, true); }
     t.busy = false; }
   tourGo(t.i + 1);
+}
+// ---------- Try it yourself: the user does every click; the panel says what's next and notices when it's done
+const CASE = id => api("/api/case/" + id), MI = id => api("/api/move-in/" + id);
+const COACH = [
+ {who: "resident", task: "Pay a deposit, as the resident", steps: [
+  {go: "#/move-in/M1001", say: "You're Jordan, moving into Lone Star Living in Texas. You'd rather pay a deposit you get back than a monthly fee. Choose “Prefer to pay a deposit?”, then tap Continue.",
+   hl: () => (S.pick || {}).M1001 === "deposit" ? [[".btn", "Continue"]] : [[".opt", "Prefer to pay a deposit"]], done: async () => (await MI("M1001")).choice === "deposit", help: () => api("/api/move-in/M1001/choose", {choice: "deposit"})},
+  {go: "#/move-in/M1001", say: "Pay the $500 all at once from your bank account (test mode: no real money). Keep “All at once” and “Bank account”, then tap Pay $500.00.",
+   hl: [[".btn", "Pay $500"]], done: async () => !["WAITING", "RETURNED"].includes((await MI("M1001")).status), help: () => api("/api/move-in/M1001/pay", {method: "bank", plan: "full"})}]},
+ {who: "pm", task: "Send a late refund, as the leasing agent", steps: [
+  {say: "Now you work at the property. Leo Brennan moved out in New York and nobody sent his statement in time. Open Property management, then Move-outs, and open Leo's row.",
+   hl: [["@#views button", "Property management"], ["@.lnav a", "Move-outs"], ["tr", "Leo Brennan"]], done: async () => here().startsWith("#/case/D90005"), help: () => { location.hash = "#/case/D90005"; }},
+  {say: "The deadline passed, so the portal allows only a full refund. Send it for approval with “Submit for approval”. If you're shown as the community manager, switch to the leasing agent first; the button is right there.",
+   hl: () => S.role === "agent" ? [[".btn", "Submit for approval"]] : [[".btn", "Switch to leasing agent"]], done: async () => !["OVERDUE", "ESCALATED", "DRAFT", "NEEDS_FIX", "SENT_BACK"].includes((await CASE("D90005")).stage),
+   help: async () => { const d = await CASE("D90005"); await api("/api/case/D90005/submit", {role: "agent", lines: [], message: d.message}); }}]},
+ {who: "pm", task: "Approve it, as the community manager", steps: [
+  {say: "A second person has to approve before any money moves. Open Approvals, pick Leo, and approve the refund. You'll need to be the community manager; the page offers the switch.",
+   hl: () => here().startsWith("#/approvals") ? (S.role === "manager" ? [[".btn", "Approve and send"]] : [[".btn", "Switch to community manager"]]) : [["@#views button", "Property management"], ["@.lnav a", "Approvals"]], done: async () => ["APPROVED", "REFUND_SENT", "REFUNDED", "SETTLED", "REFUND_PENDING"].includes((await CASE("D90005")).stage),
+   help: () => api("/api/case/D90005/approve", {role: "manager"})}]}];
+const coachFlat = () => COACH.flatMap((t, ti) => t.steps.map((st, si) => ({...st, ti, si})));
+async function coachStart() {
+  S.tour = null; renderTour();
+  try { await api("/api/reset", {}); await jump(null); S.edit = {}; S.pick = {}; S.meth = {}; S.plan = {}; } catch (e) { return toast(e.message, true); }
+  S.role = "manager"; localStorage.setItem("role", "manager");      // like a real first visit to the property side: not already the right role
+  S.coach = {i: 0, t0: Date.now(), helped: 0, ok: false};
+  localStorage.setItem("seenIntro", "1");
+  coachGo();
+}
+function coachGo() {
+  const st = coachFlat()[S.coach.i]; S.coach.ok = false; renderCoach();
+  if (st.go) { if (location.hash === st.go) route(); else location.hash = st.go; } else coachShow(false);
+}
+function coachShow(navigate = true) {
+  const st = coachFlat()[S.coach.i]; if (!st) return;
+  tourHighlightNow(hlOf(st), true);
+}
+const hlOf = st => typeof st.hl === "function" ? st.hl() : st.hl;
+function tourHighlightNow(hl, scroll) {
+  document.querySelectorAll(".tour-hl").forEach(e => e.classList.remove("tour-hl"));
+  const found = hl.flatMap(hlFind).filter(e => e.offsetParent !== null && !(e.closest("#views,.lnav") && e.classList.contains("on")));
+  found.forEach(e => e.classList.add("tour-hl"));
+  const target = found.find(e => e.closest("#app")) || found[0];   // the thing to do on the page, not the menu
+  if (scroll && target) target.scrollIntoView({behavior: "smooth", block: "center"});
+  setTimeout(() => {                                   // never cover the thing it points at
+    const el = document.getElementById("tour"); if (!target || !el.classList.contains("open")) return;
+    const a = target.getBoundingClientRect(); el.classList.remove("dockl"); const b = el.getBoundingClientRect();
+    if (a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom) el.classList.add("dockl");
+  }, scroll ? 600 : 50);
+}
+async function coachCheck() {
+  const c = S.coach; if (!c || c.busy || c.ok) return;
+  const flat = coachFlat(), st = flat[c.i]; if (!st) return;
+  c.busy = true;
+  let done = false; try { done = await st.done(); } catch (e) {}
+  c.busy = false;
+  if (!S.coach || S.coach !== c) return;
+  if (!done) { const hl = hlOf(st), k = c.i + JSON.stringify(hl), fresh = c.shown !== k; c.shown = k; setTimeout(() => tourHighlightNow(hl, fresh), 250); return; }
+  c.ok = true; renderCoach();
+  setTimeout(() => { if (S.coach !== c) return; c.i++; if (c.i >= flat.length) { c.end = Date.now(); renderCoach(); document.querySelectorAll(".tour-hl").forEach(e => e.classList.remove("tour-hl")); } else coachGo(); }, 900);
+}
+async function coachHelp() {
+  const c = S.coach, st = coachFlat()[c.i]; c.helped++;
+  try { await st.help(); } catch (e) { return toast(e.message, true); }
+  route();
+}
+function coachClose() { S.coach = null; document.getElementById("tour").classList.remove("dockl"); document.querySelectorAll(".tour-hl").forEach(e => e.classList.remove("tour-hl")); renderCoach(); }
+function renderCoach() {
+  const el = document.getElementById("tour"), c = S.coach;
+  if (!c) { if (!S.tour) { el.className = ""; el.innerHTML = ""; } return; }
+  el.className = "open";
+  const flat = coachFlat();
+  if (c.end) {
+    const secs = Math.round((c.end - c.t0) / 1000), took = `${Math.floor(secs / 60)} min ${secs % 60} s`;
+    el.innerHTML = `<div class="th">Try it yourself <button class="btn ghost" onclick="coachClose()" aria-label="Close">✕</button></div><div class="tb">
+      <div class="say"><b>All 3 tasks done in ${took}${c.helped ? `, with ${c.helped} step${c.helped === 1 ? "" : "s"} done for you` : ", without help"}.</b></div>
+      <div class="small muted" style="margin-bottom:12px">Jordan's deposit is clearing into the owner's escrow account, and Leo's full $2,500 refund went out after a second person approved it. Nothing moved real money.</div>
+      <div class="acts"><button class="btn" onclick="coachClose();location.hash='#/resident/D90005'">See what Leo sees</button><button class="btn pri" onclick="coachClose();tourOpen()">Watch the guided demos</button></div></div>`;
+    return;
+  }
+  const st = flat[c.i], t = COACH[st.ti];
+  el.innerHTML = `<div class="th"><span>Try it yourself · task ${st.ti + 1} of ${COACH.length}</span><button class="btn ghost" onclick="coachClose()" aria-label="Close">✕</button></div><div class="tb">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(t.task)}</b>${own(t.who)}</div>
+    <div class="bar"><i style="width:${100 * (c.i + (c.ok ? 1 : 0)) / flat.length}%"></i></div>
+    <div class="say">${c.ok ? "✓ Done." : esc(st.say)}</div>
+    <div class="acts"><button class="btn ghost small" onclick="coachHelp()" ${c.ok ? "disabled" : ""}>Stuck? Do this step for me</button><button class="btn" onclick="coachShow()" ${c.ok ? "disabled" : ""}>Show me where</button></div>
+    <div class="small muted" style="margin-top:10px">The panel moves on by itself when you've done the step.</div></div>`;
 }
 async function tourFinish() { try { await jump(null); } catch (e) {} S.hlTok = (S.hlTok || 0) + 1; S.tour = {uc: null}; renderTour(); route(); }
 
@@ -1495,7 +1593,7 @@ function caseSide(c, editable) {
       <div class="muted small" style="margin:6px 0 16px">The leasing agent finishes the statement; a community manager approves it before any money moves. Approve stays locked while a check fails.</div>
       <button class="btn pri big" ${chk.blocks.length || !canSubmit ? "disabled" : ""} onclick="submitStmt('${c.id}')">Submit for approval</button>
       <button class="btn big" style="margin-top:10px" onclick="saveDraft('${c.id}')">Save draft</button>
-      ${!canSubmit ? `<div class="small muted" style="margin-top:10px">You're viewing as the community manager. Switch to the leasing agent (top right) to submit.</div>` : ""}</div>`;
+      ${!canSubmit ? `<div class="small muted" style="margin-top:10px">Only the leasing agent submits; you're viewing as the community manager.</div><button class="btn" style="margin-top:8px;width:100%" onclick="setRole('agent')">Switch to leasing agent</button>` : ""}</div>`;
   } else if (c.stage === "SUBMITTED") {
     html += checksCard(chk) + `<div class="card pad"><b>Waiting on the community manager</b><div class="muted small" style="margin:6px 0 14px">Submitted by ${esc(c.submitted_by)}, ${esc(when(c.submitted_at))}.</div><a class="btn big" style="display:block;text-align:center" href="#/approvals/${c.id}">Open in Approvals</a></div>`;
   } else if (["APPROVED", "REFUND_SENT", "SETTLED"].includes(c.stage)) {
@@ -1607,7 +1705,7 @@ async function pageApprovals(id) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px">
         <button class="btn pri big" ${mgr && !(c.check && c.check.blocks.length) ? "" : "disabled"} onclick="act('${c.id}','approve',{},'${c.refund > 0 ? "Approved and refund sent" : "Approved; statement sent"}')">${c.refund > 0 ? "Approve and send refund" : "Approve statement"}</button>
         <button class="btn big" ${mgr ? "" : "disabled"} onclick="sendBack('${c.id}')">Send back to agent</button></div>
-      ${mgr ? "" : `<div class="small muted" style="margin-top:10px">You're viewing as the leasing agent, who can't approve their own statement. Switch to the community manager (top right).</div>`}`;
+      ${mgr ? "" : `<div class="small muted" style="margin-top:10px">A second person approves; you're viewing as the leasing agent.</div><button class="btn" style="margin-top:8px" onclick="setRole('manager')">Switch to community manager</button>`}`;
   } else if (["APPROVED", "REFUND_SENT", "SETTLED"].includes(c.stage)) {
     actions = `<div class="block">${moneyPath(c)}</div><div style="margin-top:12px"><a href="#/resident/${c.id}">See what ${esc(first(c.resident))} sees →</a></div>`;
   } else if (["OVERDUE", "ESCALATED"].includes(c.stage)) {
@@ -1676,7 +1774,8 @@ async function ask(id) { const n = document.getElementById("q-note").value.trim(
 async function resAddr(id) { if (!document.getElementById("r-addr").value.trim()) return toast("Add your address", true);
   if (await run(() => api(`/api/case/${id}/forwarding`, {date: S.dash.today, address: document.getElementById("r-addr").value.trim()}), "Address received; your refund clock has started")) route(); }
 
-function demoPick() { tourOpen(); }
+function demoPick() { S.coach = null; tourOpen(); }
+if (!localStorage.getItem("seenIntro")) { localStorage.setItem("seenIntro", "1"); setTimeout(tourOpen, 600); }
 
 route();
 </script>
