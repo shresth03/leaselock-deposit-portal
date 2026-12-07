@@ -256,3 +256,15 @@ The sample residents start at different steps:
 - bank transfer clearing
 - paying in installments
 - cheque expected
+
+## Hosted: shared demo state (kvsync.py)
+
+Vercel can run the portal on several server instances at once, and each one has its own temporary disk. Without a shared store, a demo session can lose its changes partway through.
+
+`kvsync.py` keeps the demo state in one Upstash Redis store:
+
+- **What's shared:** the state files, the demo date and uploaded photos.
+- **When it syncs:** each request pulls the latest version before running. It pushes its changes before the response is sent, so the next request sees them on any instance.
+- **Writes:** a request that writes holds a short lock in the store, so two instances never write at once.
+- **When it's on:** only when `KV_REST_API_URL` and `KV_REST_API_TOKEN` are set. Vercel's Upstash integration sets both; `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` also work. Locally neither is set, so nothing changes.
+- **How it was tested:** two instances behind a proxy that sends every request to the other instance. The end-to-end check passed 55/55 in three runs, the regression checks passed 35/35, and all four demo use cases ran clean.

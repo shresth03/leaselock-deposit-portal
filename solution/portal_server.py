@@ -52,7 +52,7 @@ ROLES = {"agent": "Leasing agent (demo)", "manager": "Community manager (demo)"}
 CATS = {"damage", "cleaning", "unpaid_rent", "other"}
 STATE_NAME = {"CA": "California", "TX": "Texas", "CO": "Colorado", "WA": "Washington", "NY": "New York", "FL": "Florida", "GA": "Georgia",
               "IL": "Illinois", "MA": "Massachusetts", "AZ": "Arizona", "NJ": "New Jersey", "NC": "North Carolina", "OH": "Ohio", "PA": "Pennsylvania"}
-LOCK = threading.Lock()                       # one writer at a time (approve/refund are read-modify-write)
+LOCK = threading.RLock()                      # one writer at a time (approve/refund are read-modify-write)
 DEMO = {"as_of": None}                        # demo date jump (deadlines, clearing, dispute window)
 # The demo runs on a fixed clock: the sample data's "today". Every date in the app comes from as_of(),
 # so countdowns and statuses look the same whichever day the demo is opened.
@@ -981,10 +981,23 @@ def _gw_name():
         return str(e)
 
 
+STATE_FILES = [APPROVALS, OVERRIDES, AUDIT, WORKFLOW, payouts.PAYOUTS, payouts.OfflineGateway.STORE, owner_payouts.DISPUTES,
+               MOVEIN_STATE, insp.STORE]                # everything a demo session changes (plus the demo date and uploads)
+
+
+def _set_extra(x):
+    DEMO["as_of"] = date.fromisoformat(x["as_of"]) if x.get("as_of") else None
+
+
+import kvsync  # noqa: E402
+_kv = kvsync.from_env()
+SYNC = kvsync.Sync(_kv, STATE_FILES, insp.MEDIA, lambda: {"as_of": DEMO["as_of"].isoformat() if DEMO["as_of"] else None},
+                   _set_extra, _cache.clear) if _kv else None
+
+
 def reset():
-    for p in (APPROVALS, OVERRIDES, AUDIT, WORKFLOW, payouts.PAYOUTS, payouts.OfflineGateway.STORE, owner_payouts.DISPUTES, MOVEIN_STATE):
+    for p in STATE_FILES:
         p.unlink(missing_ok=True)
-    insp.STORE.unlink(missing_ok=True)
     if insp.MEDIA.exists() and insp.MEDIA.resolve().parent == DATA.resolve():
         import shutil
         shutil.rmtree(insp.MEDIA)
@@ -1073,6 +1086,52 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
+        return self._synced(self._do_GET, False)
+
+    def do_POST(self):
+        return self._synced(self._do_POST, True)
+
+    def _synced(self, fn, write):
+        """Hosted on several instances: pull shared state first, push what changed after (kvsync.py)."""
+        p = self.path.split("?")[0]
+        if not SYNC or not (p.startswith("/api/") or p.startswith("/media/")):
+            return fn()
+        with LOCK:
+            locked = False
+            try:
+                if write:
+                    SYNC.lock(); locked = True
+                SYNC.pull()
+                m = re.fullmatch(r"/media/" + RID + r"/([0-9a-f]{12})", p)
+                if m:
+                    SYNC.ensure_media(m.group(1), m.group(2))
+                before = SYNC.begin()
+            except Exception as e:
+                if locked:
+                    SYNC.unlock()
+                sys.stderr.write(f"[portal] sync error: {type(e).__name__}\n")
+                return self._send(503, {"error": "The demo's shared storage didn't respond; try again"})
+            import io
+            real, self.wfile = self.wfile, io.BytesIO()      # hold the response until the push is done, so the next
+            try:                                              # request (maybe on another instance) sees this change
+                return fn()
+            finally:
+                try:
+                    if not write and SYNC._hashes() != before[0]:      # e.g. first-time seeding during a read
+                        SYNC.lock(); locked = True
+                        if SYNC.kv.cmd("GET", kvsync.PREFIX + "ver") == SYNC.ver:
+                            SYNC.push(before)
+                    elif write:
+                        SYNC.push(before, reset=(p == "/api/reset"))
+                except Exception as e:
+                    sys.stderr.write(f"[portal] sync push error: {type(e).__name__}\n")
+                finally:
+                    if locked:
+                        SYNC.unlock()
+                    held, self.wfile = self.wfile.getvalue(), real
+                    real.write(held)
+
+    def _do_GET(self):
         if not self._host_ok():
             return self._wrong_host()
         p = self.path.split("?")[0]
@@ -1171,7 +1230,7 @@ class Handler(BaseHTTPRequestHandler):
             rep, item = insp.upload(rid, int(q.get("room", -1)), q.get("party", ""), q.get("caption", ""), body)
         return self._send(200, {"report": rep, "item": item})
 
-    def do_POST(self):
+    def _do_POST(self):
         origin = self.headers.get("Origin")
         same = origin in (None, f"http://{self.headers.get('Host')}", f"https://{self.headers.get('Host')}")
         if HOSTED and self.path.split("?")[0] == "/login" and self._host_ok() and same:

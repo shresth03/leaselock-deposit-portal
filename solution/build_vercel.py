@@ -8,7 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "deploy"
-CODE = ["portal_server.py", "ai_statement.py", "inspections.py", "owner_payouts.py", "payouts.py", "reconcile.py", "rules.py", "alerts.py"]
+CODE = ["portal_server.py", "ai_statement.py", "inspections.py", "owner_payouts.py", "payouts.py", "reconcile.py", "rules.py", "alerts.py", "kvsync.py"]
 SKIP_DATA = {"inspection_media", "uipath", "mock_pms.json", "demo_inbox.jsonl", "alert_state.json"}
 
 WRAPPER = '''"""Vercel entry point. Copies the bundled app to /tmp (the only writable place) and serves it in hosted mode."""
