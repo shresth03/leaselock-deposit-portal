@@ -222,6 +222,12 @@ input.f:focus,select.f:focus,textarea.f:focus{outline:2px solid var(--green-soft
 #tour .acts{display:flex;gap:8px;justify-content:space-between;align-items:center}
 .lifecycle{width:100%;font-size:13.5px}.lifecycle td{padding:7px 0;border-bottom:1px solid var(--line2);vertical-align:top}.lifecycle td:first-child{width:28px;color:var(--muted);font-weight:700}
 :focus-visible{outline:3px solid #8FC3AE;outline-offset:2px}
+.rolesel{flex:0 0 auto;min-width:190px}.top-in{flex-wrap:wrap}
+@media (max-width:1500px){.brand>div:last-child{display:none}.top-in{gap:12px}.nav a{padding:9px 10px}.views button{padding:8px 10px}}
+@keyframes hlpulse{0%,100%{box-shadow:0 0 0 4px rgba(242,183,5,.55),0 0 0 0 rgba(242,183,5,.35)}50%{box-shadow:0 0 0 4px rgba(242,183,5,.9),0 0 0 12px rgba(242,183,5,0)}}
+.tour-hl:not(tr){animation:hlpulse 1.6s ease-in-out infinite;border-radius:12px;position:relative;z-index:2}
+tr.tour-hl td{background:#FFF4CC !important}tr.tour-hl td:first-child{box-shadow:inset 4px 0 0 #F2B705}
+@media (prefers-reduced-motion:reduce){.tour-hl:not(tr){animation:none;box-shadow:0 0 0 4px rgba(242,183,5,.9)}}
 .tscroll{overflow-x:auto}
 @media (max-width:760px){
   .top-in{flex-wrap:wrap;gap:10px;padding:10px 14px}.nav{order:5;width:100%;overflow-x:auto}.role{margin-left:0}
@@ -970,9 +976,44 @@ const USE_CASES = [
    do: () => api("/api/case/D90005/approve", {role: "manager"})},
   {own: "resident", go: "#/resident/D90005", say: "Leo sees the full refund and an apology."},
   {own: "ll", go: "#/ll", say: "LeaseLock tracks the on-time rate across every property and raises deadline alerts days ahead, so the next one isn't missed."}]}];
+// What the audience should look at on each step: [selector, text it must contain (optional), all matches?]
+const HL = [
+ [[["tr", "Jordan Reyes"]], [[".opt", "", 1]], [[".opt", "Bank account"], [".card", "Paying from"]], [[".tl"], [".card", "Move-in inspection"]], [["tr", "Jordan Reyes"]],
+  [[".room", "Entry"]], [[".card", "SHA-256 fingerprint"]], [[".banner", "Signed by you"]], [[".kpi", "escrow"]]],
+ [[[".opt", "Prefer to pay a deposit"]], [[".opt", "Cash at a store"], [".card", "Cash at a participating store"]], [[".card", "Payment code"]], [["tr", "Hana Sato"]],
+  [["tr", "Nia Adebayo"]], [[".card", "Installment plan"]], [[".tl"]], [[".tl"], [".card", "Move-in inspection"]], [[".sec", "Bank reconciliation", 0, 1]]],
+ [[["tr", "Maya Torres"]], [[".room", "Entry"]], [[".room", "Living room"]], [["", "Hole in living room wall"]], [["", "Resident disputes"]],
+  [[".row", "Hole in living room wall"], [".card", "Checks"]], [[".stmt"]], [[".hero"]], [["tr", "Maya Torres"]], [["tr", "Maya Torres"]]],
+ [[["tr", "Leo Brennan"]], [[".banner.red"], [".card", "Summary"]], [[".stmt"], [".banner"]], [[".hero"]], [[".kpi", "on time"]]]];
+USE_CASES.forEach((u, i) => u.steps.forEach((st, j) => st.hl = (HL[i] || [])[j] || []));
+function hlFind([sel, text, all, next]) {
+  const app = document.getElementById("app");
+  let els = [...app.querySelectorAll(sel || ".card,.opt,.row,.room,tr,.banner,.pl,div")];
+  if (text) els = els.filter(e => e.textContent.toLowerCase().includes(text.toLowerCase()));
+  if (all) return els;
+  els.sort((a, b) => a.textContent.length - b.textContent.length);   // the tightest element that holds the text
+  return els.slice(0, 1).map(e => next && e.nextElementSibling ? e.nextElementSibling : e);   // next: the card under a heading
+}
+async function tourHighlight(step) {
+  const tok = S.hlTok = (S.hlTok || 0) + 1, gen0 = S.appGen || 0;
+  document.querySelectorAll(".tour-hl").forEach(e => e.classList.remove("tour-hl"));
+  for (let t = 0; t < 40; t++) {                                  // wait for the new page to render, not the old one
+    await new Promise(r => setTimeout(r, 150));
+    if (tok !== S.hlTok) return;
+    if ((S.appGen || 0) === gen0 || t < 2) continue;
+    const found = step.hl.flatMap(hlFind);
+    if (found.length || !step.hl.length) {
+      found.forEach(e => e.classList.add("tour-hl"));
+      if (found[0]) found[0].scrollIntoView({behavior: "smooth", block: "center"});
+      return found.length;
+    }
+  }
+  return 0;
+}
+new MutationObserver(() => { S.appGen = (S.appGen || 0) + 1; }).observe(document.getElementById("app"), {childList: true});
 S.tour = null;
 function tourOpen() { S.tour = S.tour || {uc: null}; renderTour(); }
-function tourClose() { S.tour = null; renderTour(); }
+function tourClose() { S.tour = null; S.hlTok = (S.hlTok || 0) + 1; document.querySelectorAll(".tour-hl").forEach(e => e.classList.remove("tour-hl")); renderTour(); }
 function renderTour() {
   const el = document.getElementById("tour");
   if (!S.tour) { el.className = ""; el.innerHTML = ""; return; }
@@ -1006,6 +1047,7 @@ function tourGo(i) {
   if (st.pre) st.pre();
   renderTour();
   if (location.hash === st.go) route(); else location.hash = st.go;
+  tourHighlight(st);
 }
 async function tourNext() {
   const t = S.tour, st = USE_CASES[t.uc].steps[t.i];
@@ -1014,7 +1056,7 @@ async function tourNext() {
     t.busy = false; }
   tourGo(t.i + 1);
 }
-async function tourFinish() { try { await jump(null); } catch (e) {} S.tour = {uc: null}; renderTour(); route(); }
+async function tourFinish() { try { await jump(null); } catch (e) {} S.hlTok = (S.hlTok || 0) + 1; S.tour = {uc: null}; renderTour(); route(); }
 
 // ---------- statement page (leasing agent)
 function buf(c) {

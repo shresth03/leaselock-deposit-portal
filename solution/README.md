@@ -245,7 +245,7 @@ The **▶ Demo** button runs four scripted use cases. Each one resets the demo d
    - the owner is paid after the dispute window.
 4. **Move-out 2:** Leo's (NY) deadline has passed, so deductions are blocked; the full refund is approved and sent.
 
-The panel's picker screen also has a "Who owns each step" table for the presentation.
+On each step the part of the screen the audience should look at is scrolled into view and outlined in yellow (table rows get a yellow band). The panel's picker screen also has a "Who owns each step" table for the presentation.
 
 The sample residents start at different steps:
 
