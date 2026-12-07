@@ -406,6 +406,38 @@ def act_forwarding(cid, body):
 # ------------------------------------------------------------------ move-ins (resident chooses zero deposit or pays a deposit)
 MOVEINS, MOVEIN_STATE = DATA / "move_ins.json", DATA / "move_in_state.json"
 DEMO_BANK = "Test Bank · Checking ••6789"          # demo account label; the portal never collects bank or card numbers
+OFFICE_HOURS = "Mon–Sat, 9 AM–6 PM"
+
+# Installment plans for a refundable deposit. Required where a state or city law gives the tenant the right; elsewhere the
+# property chooses (move_ins.json "installments_offered"). Sources: research/installment-rules.md
+INSTALLMENT_LAW = {
+    "Seattle, WA": (6, "Seattle (SMC 7.24.035): 6 equal monthly payments for leases of 6 months or more"),
+    "Philadelphia, PA": (3, "Philadelphia (Bill 250044-A): the part above one month's rent in 3 monthly payments"),
+    "Cincinnati, OH": (6, "Cincinnati (Mun. Code ch. 871): at least 6 monthly payments, landlords with 25+ units"),
+    "WA": (3, "Washington (RCW 59.18.610): up to 3 equal monthly payments on written request, no fees or interest"),
+}
+
+
+def installment_plan(m, lease_months):
+    law = INSTALLMENT_LAW.get(m.get("city", "")) or INSTALLMENT_LAW.get(m["state"])
+    if law and lease_months >= 3:
+        n, why = law
+        return {"offered": True, "required": True, "payments": n, "why": why}
+    if m.get("installments_offered"):
+        return {"offered": True, "required": False, "payments": int(m["installments_offered"]),
+                "why": f"Offered by {m['property']} (not required by {m['state']} law)"}
+    return {"offered": False, "required": False, "payments": 0, "why": f"Not required by {m['state']} law and not offered by this property"}
+
+
+def _plan_rows(total, n, start):
+    """n equal monthly payments; the last one absorbs rounding."""
+    each = round(total / n, 2)
+    rows = []
+    for i in range(n):
+        y, mo = start.year + (start.month - 1 + i) // 12, (start.month - 1 + i) % 12 + 1
+        rows.append({"n": i + 1, "amount": each if i < n - 1 else round(total - each * (n - 1), 2),
+                     "due": date(y, mo, min(start.day, 28)).isoformat(), "paid_at": None})
+    return rows
 
 
 def _mi_cfg():
@@ -425,6 +457,16 @@ def _mi_seed(m):
         return {**base, "choice": "deposit", "method": "bank", "status": "RETURNED", "paid_at": "2026-11-26T09:40:00", "receipt": "DEP-20449",
                 "return_reason": "Bank returned the transfer: insufficient funds (test scenario)",
                 "events": [{"what": "Bank transfer started", "when": "2026-11-26T09:40:00"}, {"what": "Bank returned the payment", "when": "2026-12-01T08:00:00"}]}
+    if st == "check_received":
+        return {**base, "choice": "deposit", "method": "check", "status": "RECEIVED_OFFLINE", "paid_at": "2026-12-02T16:20:00", "receipt": "DEP-20468",
+                "offline_ref": "Check #1043", "received_by": "Leasing agent (demo)",
+                "events": [{"what": "Chose to pay by check at the office", "when": "2026-12-01T11:00:00"},
+                           {"what": "Check #1043 received at the office", "when": "2026-12-02T16:20:00"}]}
+    if st == "installments":
+        plan = _plan_rows(m["deposit"], int(m.get("plan_payments", 3)), date(2026, 12, 1))
+        plan[0]["paid_at"] = "2026-12-01T09:15:00"
+        return {**base, "choice": "deposit", "method": "installments", "status": "INSTALLMENTS", "paid_at": "2026-12-01T09:15:00",
+                "receipt": "DEP-20466", "plan": plan, "events": [{"what": f"Started a {len(plan)}-payment plan; payment 1 of {len(plan)} paid", "when": "2026-12-01T09:15:00"}]}
     if st == "clearing":
         return {**base, "choice": "deposit", "method": "bank", "status": "CLEARING", "paid_at": "2026-12-01T14:41:00", "receipt": "DEP-20461",
                 "clears_on": "2026-12-04", "events": [{"what": "Bank transfer started", "when": "2026-12-01T14:41:00"}]}
@@ -449,9 +491,16 @@ def mi_view(m, st):
     cfg = _mi_cfg()
     ok, cap_note = rules.check_deposit_amount(m["state"], m["rent"], m["deposit"])
     hold, hold_note = rules.holding_model(m["state"])
-    return {**{k: v for k, v in m.items() if k != "start"}, **st, "status": status, "lease_months": cfg["lease_months"],
+    if status == "CLEARING" and st.get("method") == "check" and st.get("clears_on") and as_of().isoformat() >= st["clears_on"]:
+        status = "PAID"
+    plan = st.get("plan") or []
+    paid_plan = round(sum(r["amount"] for r in plan if r["paid_at"]), 2)
+    held = (m["deposit"] if status == "PAID" else paid_plan if status == "INSTALLMENTS" else 0.0)
+    keys = status in ("PAID", "ZERO_ACTIVE", "INSTALLMENTS") or (status == "RECEIVED_OFFLINE" and st.get("method") == "cash")
+    return {**{k: v for k, v in m.items() if k not in ("start", "installments_offered", "plan_payments")}, **st, "status": status, "lease_months": cfg["lease_months"],
+            "installments": installment_plan(m, cfg["lease_months"]), "held": held, "office_hours": OFFICE_HOURS,
             "state_name": STATE_NAME.get(m["state"], m["state"]), "cap_ok": ok, "cap_note": cap_note,
-            "holding": hold, "holding_note": hold_note, "keys_ready": status in ("PAID", "ZERO_ACTIVE"),
+            "holding": hold, "holding_note": hold_note, "keys_ready": keys,
             "days_to_move_in": (date.fromisoformat(m["move_in"]) - as_of()).days, "demo_bank": DEMO_BANK,
             "return_days": rules.rule(m["state"]).return_days, "as_of": as_of().isoformat(),
             "inspection": _insp_brief(f"{m['id']}-move_in")}
@@ -499,9 +548,9 @@ def mi_pay(mid, body):
     m, stt = move_in(mid)
     st = stt[mid]
     method = body.get("method")
-    if method not in ("bank", "card"):
-        raise ApiError(400, "method must be bank or card")
-    if st["status"] in ("PAID", "CLEARING"):
+    if method not in ("bank", "card", "cash", "check", "installments"):
+        raise ApiError(400, "method must be bank, card, cash, check or installments")
+    if st["status"] in ("PAID", "CLEARING", "INSTALLMENTS", "RECEIVED_OFFLINE"):
         return mi_view(m, st)                          # already paid: never charge twice
     if st["status"] != "WAITING" and st["status"] != "RETURNED" or st.get("choice") != "deposit":
         raise ApiError(409, "Choose to pay a deposit first")
@@ -510,6 +559,23 @@ def mi_pay(mid, body):
         raise ApiError(422, why)
     attempt = len([e for e in st.get("events", []) if "started" in e["what"] or "Paid" in e["what"]]) + 1
     receipt = f"DEP-{20460 + int(mid[1:]) % 100}{attempt}"
+    if method in ("cash", "check"):
+        st.update(method=method, status="PAY_AT_OFFICE", receipt=None, return_reason=None)
+        _mi_save(stt, mid, f"Chose to pay by {method} at the office")
+        return mi_view(m, stt[mid])
+    if method == "installments":
+        ip = installment_plan(m, _mi_cfg()["lease_months"])
+        if not ip["offered"]:
+            raise ApiError(409, ip["why"])
+        plan = _plan_rows(m["deposit"], ip["payments"], as_of())
+        try:
+            p = payouts.gateway().charge_deposit(f"{mid}-{attempt}-i1", payouts.cents(plan[0]["amount"]))
+        except payouts.PayoutBlocked as e:
+            raise ApiError(409, str(e))
+        plan[0]["paid_at"] = now()
+        st.update(method="installments", status="INSTALLMENTS", paid_at=now(), receipt=receipt, payment_id=p["id"], plan=plan, return_reason=None)
+        _mi_save(stt, mid, f"Started a {ip['payments']}-payment plan; payment 1 of {ip['payments']} paid")
+        return mi_view(m, stt[mid])
     if method == "card":
         try:
             p = payouts.gateway().charge_deposit(f"{mid}-{attempt}", payouts.cents(m["deposit"]))
@@ -527,11 +593,63 @@ def mi_pay(mid, body):
     return mi_view(m, stt[mid])
 
 
+def mi_pay_next(mid, body):
+    m, stt = move_in(mid)
+    st = stt[mid]
+    if st.get("status") != "INSTALLMENTS":
+        raise ApiError(409, "No payment plan is active")
+    nxt = next((r for r in st["plan"] if not r["paid_at"]), None)
+    try:
+        payouts.gateway().charge_deposit(f"{mid}-i{nxt['n']}", payouts.cents(nxt["amount"]))
+    except payouts.PayoutBlocked as e:
+        raise ApiError(409, str(e))
+    nxt["paid_at"] = now()
+    n = len(st["plan"])
+    if all(r["paid_at"] for r in st["plan"]):
+        st["status"] = "PAID"
+        _mi_save(stt, mid, f"Payment {nxt['n']} of {n} paid; deposit paid in full")
+    else:
+        _mi_save(stt, mid, f"Payment {nxt['n']} of {n} paid")
+    return mi_view(m, stt[mid])
+
+
+def mi_record(mid, body):
+    """Leasing agent records cash or a check handed in at the office and gives a receipt."""
+    role = role_of(body)
+    m, stt = move_in(mid)
+    st = stt[mid]
+    if st.get("status") != "PAY_AT_OFFICE":
+        raise ApiError(409, "Nothing to record: the resident hasn't chosen cash or check")
+    ref = str(body.get("ref") or ("Cash" if st["method"] == "cash" else "Check")).strip()[:60]
+    st.update(status="RECEIVED_OFFLINE", paid_at=now(), receipt=f"DEP-{20460 + int(mid[1:]) % 100}9", offline_ref=ref, received_by=ROLES[role])
+    _mi_save(stt, mid, f"{ref} received at the office; receipt issued", ROLES[role])
+    return mi_view(m, stt[mid])
+
+
+def mi_bank_deposit(mid, body):
+    """Agent confirms the cash or check went into the owner's escrow account. Only then does it count as held."""
+    role = role_of(body)
+    m, stt = move_in(mid)
+    st = stt[mid]
+    if st.get("status") != "RECEIVED_OFFLINE":
+        raise ApiError(409, "Record the payment at the office first")
+    hold, _ = rules.holding_model(m["state"])
+    if st["method"] == "cash":
+        st.update(status="PAID", deposited_at=now())
+        _mi_save(stt, mid, "Cash deposited into the owner's escrow account", ROLES[role])
+    else:
+        st.update(status="CLEARING", deposited_at=now(), clears_on=rules._add_days(as_of(), 3, True).isoformat())
+        _mi_save(stt, mid, "Check deposited into the owner's escrow account; clearing", ROLES[role])
+    return mi_view(m, stt[mid])
+
+
 def mi_change(mid, body):
     m, stt = move_in(mid)
     st = stt[mid]
-    if st["status"] not in ("WAITING", "RETURNED"):
+    if st["status"] not in ("WAITING", "RETURNED", "PAY_AT_OFFICE"):
         raise ApiError(409, "Already settled; contact the leasing office to change")
+    if st["status"] == "PAY_AT_OFFICE":
+        st["status"] = "WAITING"; st.pop("method", None)
     st.pop("choice", None)
     _mi_save(stt, mid, "Went back to change the choice")
     return mi_view(m, stt[mid])
@@ -678,8 +796,10 @@ def insp_action(rid, what, body):
     if what == "note":
         return insp.set_note(rid, int(body.get("room", -1)), party, body.get("note"))
     if what == "sign":
-        r = insp.sign(rid, party)
-        audit(rid.split("-")[0], f"Inspection signed ({rid.split('-', 1)[1].replace('_', '-')})", insp.PARTIES.get(party, party))
+        skip = bool(body.get("skip_photos"))
+        r = insp.sign(rid, party, skip, body.get("reason", ""))
+        what_ = "Inspection signed without full photos" if skip and (r.get("skipped") or {}).get(party) else "Inspection signed"
+        audit(rid.split("-")[0], f"{what_} ({rid.split('-', 1)[1].replace('_', '-')})", insp.PARTIES.get(party, party))
         return r
     if what == "finding":
         if party != "pm":
@@ -704,8 +824,9 @@ def payments():
     mi = move_ins()
     money_in = [{"id": m["id"], "resident": m["resident"], "unit": m["unit"], "property": m["property"], "amount": m["deposit"],
                  "status": m["status"], "method": m.get("method"), "receipt": m.get("receipt"), "payment_id": m.get("payment_id"),
-                 "paid_at": m.get("paid_at"), "clears_on": m.get("clears_on"), "reason": m.get("return_reason"), "move_in": m["move_in"]}
-                for m in mi if m.get("choice") == "deposit" or m["status"] in ("WAITING", "RETURNED")]
+                 "paid_at": m.get("paid_at"), "clears_on": m.get("clears_on"), "reason": m.get("return_reason"), "move_in": m["move_in"],
+                 "held": m["held"], "plan": m.get("plan"), "offline_ref": m.get("offline_ref")}
+                for m in mi if m.get("choice") == "deposit" or m["status"] in ("WAITING", "RETURNED", "PAY_AT_OFFICE")]
     fees = [{"id": m["id"], "resident": m["resident"], "unit": m["unit"], "property": m["property"], "fee": m["zero_fee"]}
             for m in mi if m.get("choice") == "zero"]
     out = []
@@ -716,9 +837,10 @@ def payments():
                     "deposit": d["deposit"], "refund": d["refund"], "deductions": d["deductions"], "balance_owed": d["balance_owed"],
                     "approved_at": d["approved_at"], "refund_status": p.get("status"), "refund_id": p.get("refund_id"), "refund_error": p.get("error"),
                     "owner": o, "dispute": (d.get("dispute") or {}).get("status") == "open" or (d.get("question") or {}).get("status") == "open"})
-    paid_in = sum(x["amount"] for x in money_in if x["status"] == "PAID")
+    paid_in = sum(x["held"] for x in money_in)
     return {"money_in": money_in, "fees": fees, "cases": out, "gateway": _gw_name(), "as_of": as_of().isoformat(),
             "totals": {"collected": paid_in, "clearing": sum(x["amount"] for x in money_in if x["status"] == "CLEARING"),
+                       "at_office": sum(x["amount"] for x in money_in if x["status"] == "RECEIVED_OFFLINE"),
                        "refunded": sum(x["refund"] or 0 for x in out if x["refund_status"] in ("REFUNDED", "REFUND_PENDING")),
                        "owner_paid": sum((x["owner"].get("paid") or {}).get("amount", 0) for x in out) / 100,
                        "on_hold": sum(x["deductions"] or 0 for x in out if x["dispute"] and not x["owner"].get("paid"))}}
@@ -733,11 +855,18 @@ def dashboard():
         reconcile.main()
     bank = list(csv.DictReader(open(DATA / "reconciliation_exceptions.csv")))
     held = sum(float(r["deposit_amount"]) for r in csv.DictReader(open(DATA / "deposits.csv")) if r.get("status", "ACTIVE") != "CLOSED")
+    import collections
+    hbs = collections.defaultdict(float)
+    for r in csv.DictReader(open(DATA / "deposits.csv")):
+        if r.get("status") == "HELD":
+            hbs[r["state"]] += float(r["deposit_amount"])
     return {"today": all_cases()[0]["today"], "cases": cs, "bank_exceptions": len(bank),
+            "held_by_state": [{"state": k, "name": STATE_NAME.get(k, k), "held": round(v, 2)} for k, v in sorted(hbs.items(), key=lambda x: -x[1])],
+            "bank_by_type": dict(collections.Counter(b["type"] for b in bank)),
             "bank_gap": round(sum(float(b["difference"] or 0) for b in bank), 2), "held": held,
             "move_ins": move_ins(),
             "kpi": {"move_ins": sum(0 <= m["days_to_move_in"] <= 30 for m in move_ins()),
-                    "unpaid": sum(m["status"] in ("WAITING", "RETURNED") and m.get("choice") != "zero" for m in move_ins()),
+                    "unpaid": sum(m["status"] in ("WAITING", "RETURNED", "PAY_AT_OFFICE") and m.get("choice") != "zero" for m in move_ins()),
                     "open": sum(s["stage"] not in ("SETTLED", "ESCALATED", "REFUND_SENT") for s in cs),
                     "due7": sum(s["days_left"] is not None and 0 <= s["days_left"] <= 7 and s["stage"] in ("DRAFT", "NEEDS_FIX", "SENT_BACK", "SUBMITTED") for s in cs),
                     "overdue": sum(s["stage"] == "OVERDUE" for s in cs),
@@ -770,7 +899,8 @@ ACTIONS = {"check": act_check, "save": lambda c, b: act_save(c, b, False), "subm
            "approve": act_approve, "send-back": act_send_back, "escalate": act_escalate, "refund": act_refund,
            "owner-payout": act_owner, "question": act_question, "resolve": act_resolve, "forwarding": act_forwarding}
 
-MI_ACTIONS = {"choose": mi_choose, "pay": mi_pay, "change": mi_change, "remind": mi_remind}
+MI_ACTIONS = {"choose": mi_choose, "pay": mi_pay, "change": mi_change, "remind": mi_remind,
+              "pay-next": mi_pay_next, "record": mi_record, "bank-deposit": mi_bank_deposit}
 
 
 # ------------------------------------------------------------------ HTTP
@@ -855,6 +985,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, leaselock())
             if p == "/api/payments":
                 return self._send(200, payments())
+            if p == "/api/agents":
+                import agents
+                return self._send(200, agents.overview(sys.modules[__name__]))
+            m = re.fullmatch(r"/api/agents/([a-z_]+)", p)
+            if m:
+                import agents
+                return self._send(200, agents.run(m.group(1), sys.modules[__name__]))
             if p == "/api/inspections":
                 return self._send(200, insp_list())
             m = re.fullmatch(r"/api/inspection/" + RID, p)
@@ -948,6 +1085,9 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 if p == "/api/reset":
                     return self._send(200, reset())
+                if p == "/api/chat":
+                    import assistant
+                    return self._send(200, assistant.answer(sys.modules[__name__], body))
                 if p == "/api/demo-date":
                     v = body.get("date")
                     DEMO["as_of"] = date.fromisoformat(v) if v else None

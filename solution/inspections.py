@@ -244,14 +244,17 @@ def set_note(rid, room_idx, party, note):
     return view(rep)
 
 
-def sign(rid, party):
+def sign(rid, party, skip_photos=False, reason=""):
+    """Photos are strongly advised but optional: signing without them is allowed only as an explicit, recorded choice."""
     db, rep = get(rid)
     _party(party)
     if rep["locked_at"]:
         raise InspectionError(409, "Already locked")
     missing = [r["room"] for r in coverage(rep, party) if not r["done"]]
+    if missing and not skip_photos:
+        raise InspectionError(422, f"Cover every room first ({MIN_PHOTOS} photos or {MIN_VIDEOS} video each), or choose to sign without photos. Missing: {', '.join(missing)}")
     if missing:
-        raise InspectionError(422, f"Cover every room first ({MIN_PHOTOS} photos or {MIN_VIDEOS} video each). Missing: {', '.join(missing)}")
+        rep.setdefault("skipped", {})[party] = {"rooms": missing, "at": _now(), "reason": str(reason or "")[:300]}
     rep["signed"][party] = _now()
     if all(rep["signed"].values()):
         rep["locked_at"] = _now()
