@@ -6,14 +6,16 @@ Rules (all enforced here, not just in the page):
   - a party can sign only when their side is complete; after BOTH sign, the report is locked:
     no uploads, no deletions. Every file keeps a server timestamp and SHA-256 hash (tamper evidence)
   - files are checked by their bytes (JPEG, PNG, WebP, HEIC, MP4/MOV, WebM only), size-capped, stored under
-    random names, and served back only by id with a fixed content type; JPEG metadata (incl. GPS) is stripped
+    random names, and served back only by id with a fixed content type; JPEG and PNG metadata (incl. GPS) is
+    stripped (HEIC, WebP and video are stored as uploaded)
   - move-out findings must cite move-out media and say whether the issue was visible at move-in;
-    "visible at move-in" findings can't be charged. The tenant can agree or dispute (with their own media)
+    "visible at move-in" findings can't be charged. The tenant can agree or dispute (with their own media);
+    the manager then upholds or waives each disputed finding. Media a finding cites can't be deleted
   - findings with charges are added as evidence on the move-out case, so the statement can cite them
 """
 from __future__ import annotations
-import hashlib, json, re, uuid
-from datetime import datetime
+import hashlib, json, math, re, uuid
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -89,6 +91,28 @@ def strip_jpeg_metadata(b: bytes) -> bytes:
             continue
         out += b[i:i + 2 + seg_len]
         i += 2 + seg_len
+    return bytes(out)
+
+
+PNG_KEEP = {b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM", b"sRGB", b"iCCP", b"sBIT", b"pHYs"}
+
+
+def strip_png_metadata(b: bytes) -> bytes:
+    """Keep only image chunks; drop text, EXIF and other ancillary chunks (eXIf, tEXt, iTXt, zTXt, ...)."""
+    if b[:8] != b"\x89PNG\r\n\x1a\n":
+        return b
+    out, i = bytearray(b[:8]), 8
+    while i + 8 <= len(b):
+        n = int.from_bytes(b[i:i + 4], "big")
+        typ = b[i + 4:i + 8]
+        end = i + 12 + n
+        if end > len(b):
+            return b                                    # truncated: keep original rather than corrupt it
+        if typ in PNG_KEEP:
+            out += b[i:end]
+        i = end
+        if typ == b"IEND":
+            return bytes(out)
     return b
 
 
@@ -104,19 +128,27 @@ def _sample(room, party, caption, when, kind="photo"):
             "content_type": None, "size": 0, "sha256": None, "uploaded_at": when}
 
 
-def seed(move_outs: list[dict], move_ins: list[dict]) -> dict:
-    """Demo starting point: move-in reports for past leases are signed; move-out reports have the PM's walk-through
-    but not the tenant's; upcoming move-ins have empty reports. Seeded items are labelled samples (no file)."""
+def _both_sides(rep, day, label="overall view"):
+    for room in rep["rooms"]:
+        for party in PARTIES:
+            room["items"] += [_sample(room["name"], party, f"{room['name']}: {label}", f"{day}T10:00:00"),
+                              _sample(room["name"], party, f"{room['name']}: floor and walls", f"{day}T10:05:00")]
+    rep["signed"] = {"tenant": f"{day}T11:00:00", "pm": f"{day}T11:02:00"}
+    rep["locked_at"] = f"{day}T11:02:00"
+
+
+def seed(move_outs: list[dict], move_ins: list[dict], open_move_outs=(), signed_move_ins=()) -> dict:
+    """Demo starting point. Move-in reports of past leases are signed on the lease start date. Move-out reports
+    are signed by both sides, except those in open_move_outs (manager walked through, resident hasn't yet).
+    Upcoming move-ins have empty reports, except signed_move_ins (checklist signed before the deposit).
+    Seeded items are labelled samples (no file)."""
     db = {}
     for c in move_outs:
         lease = c["case_id"]
+        start = (date.fromisoformat(c["move_out"]) - timedelta(days=364)).isoformat()   # 12-month lease ending at move-out
         mi = _new(lease, "move_in")
-        for room in mi["rooms"]:
-            for party in PARTIES:
-                room["items"] += [_sample(room["name"], party, f"{room['name']}: overall view", "2025-11-01T10:00:00"),
-                                  _sample(room["name"], party, f"{room['name']}: floor and walls", "2025-11-01T10:05:00")]
-        mi["signed"] = {"tenant": "2025-11-01T11:00:00", "pm": "2025-11-01T11:02:00"}
-        mi["locked_at"] = "2025-11-01T11:02:00"
+        mi["created"] = f"{start}T09:00:00"
+        _both_sides(mi, start)
         mi["rooms"][1]["notes"]["pm"] = c.get("move_in_notes", "")
         db[mi["id"]] = mi
         mo = _new(lease, "move_out")
@@ -132,9 +164,19 @@ def seed(move_outs: list[dict], move_ins: list[dict]) -> dict:
                         if re.search(k, cap)), 1)
             mo["rooms"][idx]["items"].append({**_sample(ROOMS[idx], "pm", e["caption"], c["move_out"] + "T10:10:00"), "evidence_id": e["id"]})
         mo["rooms"][1]["notes"]["pm"] = c.get("inspection_notes", "")
+        mo["created"] = f"{c['move_out']}T09:00:00"
+        if lease not in open_move_outs:
+            for room in mo["rooms"]:
+                room["items"] += [_sample(room["name"], "tenant", f"{room['name']}: resident's photo", c["move_out"] + "T10:20:00"),
+                                  _sample(room["name"], "tenant", f"{room['name']}: resident's close-up", c["move_out"] + "T10:22:00")]
+            mo["signed"] = {"tenant": f"{c['move_out']}T11:00:00", "pm": f"{c['move_out']}T11:05:00"}
+            mo["locked_at"] = f"{c['move_out']}T11:05:00"
         db[mo["id"]] = mo
     for m in move_ins:
-        db[f"{m['id']}-move_in"] = _new(m["id"], "move_in")
+        r = _new(m["id"], "move_in")
+        if m["id"] in signed_move_ins:
+            _both_sides(r, m.get("invited") or m["move_in"], "move-in checklist")
+        db[f"{m['id']}-move_in"] = r
     _save(STORE, db)
     return db
 
@@ -204,6 +246,8 @@ def upload(rid, room_idx, party, caption, body: bytes, declared_type: str = ""):
         raise InspectionError(413, f"{'Video' if k == 'video' else 'Photo'} is too large (max {(MAX_VIDEO if k == 'video' else MAX_PHOTO) // 1_000_000} MB)")
     if ctype == "image/jpeg":
         body = strip_jpeg_metadata(body)
+    elif ctype == "image/png":
+        body = strip_png_metadata(body)
     iid = uuid.uuid4().hex[:12]
     rel = Path(rid) / f"{iid}.{ext}"                     # random name; nothing from the client goes into the path
     (MEDIA / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -226,6 +270,8 @@ def delete(rid, item_id, party):
             if it["id"] == item_id:
                 if it["party"] != party:
                     raise InspectionError(403, "You can only remove your own uploads")
+                if any(item_id in f["media"] or item_id in f["tenant"].get("media", []) for f in rep["findings"]):
+                    raise InspectionError(409, "A finding cites this photo or video, so it can't be removed")
                 room["items"].remove(it)
                 if it.get("file"):
                     (MEDIA / it["file"]).unlink(missing_ok=True)
@@ -239,6 +285,8 @@ def set_note(rid, room_idx, party, note):
     _party(party)
     if rep["locked_at"] or rep["signed"][party]:
         raise InspectionError(409, "Signed notes can't change")
+    if not isinstance(room_idx, int) or not 0 <= room_idx < len(rep["rooms"]):
+        raise InspectionError(400, "Unknown room")
     rep["rooms"][room_idx]["notes"][party] = str(note or "")[:1000]
     _save(STORE, db)
     return view(rep)
@@ -264,11 +312,12 @@ def add_finding(rid, body):
     db, rep = get(rid)
     if rep["phase"] != "move_out":
         raise InspectionError(400, "Findings are recorded on the move-out report")
-    room_idx = int(body.get("room", -1))
-    if not 0 <= room_idx < len(rep["rooms"]):
+    room_idx = body.get("room")
+    if isinstance(room_idx, bool) or not isinstance(room_idx, int) or not 0 <= room_idx < len(rep["rooms"]):
         raise InspectionError(400, "Unknown room")
     room = rep["rooms"][room_idx]
-    cites = [i for i in body.get("media", []) if any(it["id"] == i for it in room["items"])]
+    media = body.get("media") if isinstance(body.get("media"), list) else []
+    cites = [i for i in media if any(it["id"] == i for it in room["items"])]
     if not cites:
         raise InspectionError(422, "A finding must point to at least one move-out photo or video of that room")
     baseline = body.get("baseline")
@@ -281,6 +330,8 @@ def add_finding(rid, body):
         cost = round(float(body.get("cost", 0)), 2)
     except (TypeError, ValueError):
         raise InspectionError(400, "Cost must be a number")
+    if not math.isfinite(cost) or not 0 <= cost <= 100_000:
+        raise InspectionError(400, "Cost must be between $0 and $100,000")
     chargeable = baseline == "not_visible" and cost > 0
     f = {"id": f"F{len(rep['findings']) + 1}", "room": room["name"], "room_idx": room_idx, "description": desc,
          "media": cites, "baseline": baseline, "cost": cost if chargeable else 0.0, "chargeable": chargeable,
@@ -302,6 +353,8 @@ def respond(rid, fid, body):
     f = next((f for f in rep["findings"] if f["id"] == fid), None)
     if not f:
         raise InspectionError(404, "No such finding")
+    if f.get("decision"):
+        raise InspectionError(409, "The manager has already decided this finding")
     r = body.get("response")
     if r not in ("agree", "dispute"):
         raise InspectionError(400, "response must be agree or dispute")
@@ -309,7 +362,29 @@ def respond(rid, fid, body):
     if r == "dispute" and not note:
         raise InspectionError(400, "Say why you disagree")
     own = {it["id"] for room in rep["rooms"] for it in room["items"] if it["party"] == "tenant"}
-    f["tenant"] = {"response": r, "note": note, "media": [m for m in body.get("media", []) if m in own], "at": _now()}
+    media = body.get("media") if isinstance(body.get("media"), list) else []
+    f["tenant"] = {"response": r, "note": note, "media": [m for m in media if m in own], "at": _now()}
+    _save(STORE, db)
+    return view(rep)
+
+
+def decide(rid, fid, body):
+    """Manager's answer to a disputed finding: upheld (charge stays) or waived (charge removed)."""
+    db, rep = get(rid)
+    f = next((f for f in rep["findings"] if f["id"] == fid), None)
+    if not f:
+        raise InspectionError(404, "No such finding")
+    if f["tenant"]["response"] != "dispute":
+        raise InspectionError(409, "Only a disputed finding needs a decision")
+    if f.get("decision"):
+        raise InspectionError(409, "Already decided")
+    outcome = body.get("outcome")
+    if outcome not in ("upheld", "waived"):
+        raise InspectionError(400, "outcome must be upheld or waived")
+    note = str(body.get("note", "")).strip()[:1000]
+    if not note:
+        raise InspectionError(400, "Explain the decision to the resident")
+    f["decision"] = {"outcome": outcome, "note": note, "at": _now()}
     _save(STORE, db)
     return view(rep)
 

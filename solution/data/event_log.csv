@@ -953,9 +953,6 @@ D00092,Rules Check Passed,2026-11-04 21:55:03,rules_engine,P07,CA,220.68
 D00092,Statement Sent for PM Approval,2026-11-04 22:15:00,system,P07,CA,220.68
 D00092,PM Approved Statement,2026-12-02 21:29:57.463844,property_manager,P07,CA,220.68
 D00092,Statement Sent to Resident,2026-12-03 00:29:57.463844,system,P07,CA,220.68
-D00092,Refund Initiated,2026-12-04 00:29:57.463844,system,P07,CA,279.32
-D00092,Case Closed,2026-12-04 02:29:57.463844,system,P07,CA,0
-D00092,Refund Completed,2026-12-05 00:29:57.463844,bank,P07,CA,279.32
 D00093,Cash Deposit Offered,2025-03-28 16:24:00,system,P25,CA,1000
 D00093,Resident Chose Cash Deposit,2025-03-29 22:24:00,resident,P25,CA,1000
 D00093,Payment Initiated,2025-03-30 21:24:00,resident,P25,CA,1000
@@ -1946,7 +1943,6 @@ D00191,PM Approved Statement,2026-12-02 08:09:04.571716,property_manager,P04,TX,
 D00191,Statement Sent to Resident,2026-12-02 16:09:04.571716,system,P04,TX,334.63
 D00191,Refund Initiated,2026-12-03 07:09:04.571716,system,P04,TX,1165.37
 D00191,Case Closed,2026-12-03 09:09:04.571716,system,P04,TX,0
-D00191,Refund Completed,2026-12-04 07:09:04.571716,bank,P04,TX,1165.37
 D00192,Cash Deposit Offered,2025-02-03 12:54:00,system,P16,NY,500
 D00192,Resident Chose Cash Deposit,2025-02-04 06:54:00,resident,P16,NY,500
 D00192,Payment Initiated,2025-02-04 19:54:00,resident,P16,NY,500
@@ -2513,19 +2509,6 @@ D00238,Payment Initiated,2025-11-20 09:46:00,resident,P23,GA,1200
 D00238,Funds Received in Escrow,2025-11-23 20:46:00,bank,P23,GA,1200
 D00238,Receipt Sent to Resident,2025-11-23 21:03:00,system,P23,GA,1200
 D00238,Move-Out Notice Received,2026-10-16 16:39:00,resident,P23,GA,1200
-D00238,Resident Moved Out,2026-12-10 10:24:00,property_manager,P23,GA,1200
-D00238,Forwarding Address Received,2026-12-10 10:58:00,resident,P23,GA,1200
-D00238,Deductions Drafted (AI),2026-12-13 16:49:00,ai_model,P23,GA,515.72
-D00238,Rules Check Passed,2026-12-13 16:49:03,rules_engine,P23,GA,515.72
-D00238,Statement Sent for PM Approval,2026-12-13 17:00:00,system,P23,GA,515.72
-D00238,Move-Out Inspection Completed,2026-12-13 17:55:00,property_manager,P23,GA,1200
-D00238,PM Approved Statement,2026-12-14 06:19:59.409869,property_manager,P23,GA,515.72
-D00238,Statement Sent to Resident,2026-12-14 14:19:59.409869,system,P23,GA,515.72
-D00238,Refund Initiated,2026-12-15 00:19:59.409869,system,P23,GA,684.28
-D00238,Refund Completed,2026-12-16 00:19:59.409869,bank,P23,GA,684.28
-D00238,Dispute Opened,2026-12-19 00:19:59.409869,resident,P23,GA,515.72
-D00238,Dispute Resolved,2026-12-28 00:19:59.409869,property_manager,P23,GA,515.72
-D00238,Case Closed,2026-12-28 02:19:59.409869,system,P23,GA,0
 D00239,Cash Deposit Offered,2025-05-13 16:51:00,system,P01,NY,3750.0
 D00239,Resident Chose Cash Deposit,2025-05-13 17:51:00,resident,P01,NY,3750.0
 D00239,Blocked: Over State Cap,2025-05-13 17:51:02,rules_engine,P01,NY,3750.0
@@ -2595,7 +2578,6 @@ D00242,PM Approved Statement,2026-12-01 22:44:48.900556,property_manager,P25,CA,
 D00242,Statement Sent to Resident,2026-12-02 04:44:48.900556,system,P25,CA,0
 D00242,Refund Initiated,2026-12-03 06:44:48.900556,system,P25,CA,500
 D00242,Case Closed,2026-12-03 08:44:48.900556,system,P25,CA,0
-D00242,Refund Completed,2026-12-04 06:44:48.900556,bank,P25,CA,500
 D00243,Cash Deposit Offered,2026-01-05 13:24:00,system,P26,CA,500
 D00243,Resident Chose Cash Deposit,2026-01-08 10:24:00,resident,P26,CA,500
 D00243,Payment Initiated,2026-01-09 23:24:00,resident,P26,CA,500
@@ -2650,8 +2632,6 @@ D00250,Move-Out Inspection Completed,2026-11-23 19:48:00,property_manager,P06,FL
 D00250,PM Approved Statement,2026-11-27 12:39:11.657027,property_manager,P06,FL,1213.39
 D00250,Statement Sent to Resident,2026-11-27 20:39:11.657027,system,P06,FL,1213.39
 D00250,Dispute Opened,2026-12-03 20:39:11.657027,resident,P06,FL,1213.39
-D00250,Dispute Resolved,2026-12-20 20:39:11.657027,property_manager,P06,FL,1213.39
-D00250,Case Closed,2026-12-20 22:39:11.657027,system,P06,FL,0
 D00251,Cash Deposit Offered,2025-01-18 13:25:00,system,P16,NY,750
 D00251,Resident Chose Cash Deposit,2025-01-19 13:25:00,resident,P16,NY,750
 D00251,Payment Initiated,2025-01-21 08:25:00,resident,P16,NY,750
@@ -2868,17 +2848,6 @@ D00276,Payment Initiated,2025-11-09 15:17:00,resident,P26,CA,500
 D00276,Funds Received in Escrow,2025-11-12 02:17:00,bank,P26,CA,500
 D00276,Receipt Sent to Resident,2025-11-12 02:23:00,system,P26,CA,500
 D00276,Move-Out Notice Received,2026-10-17 08:08:00,resident,P26,CA,500
-D00276,Resident Moved Out,2026-12-04 09:50:00,property_manager,P26,CA,500
-D00276,Move-Out Inspection Completed,2026-12-06 08:56:00,property_manager,P26,CA,500
-D00276,Deductions Drafted (AI),2026-12-06 15:45:00,ai_model,P26,CA,0
-D00276,Rules Check Passed,2026-12-06 15:45:03,rules_engine,P26,CA,0
-D00276,Statement Sent for PM Approval,2026-12-06 17:05:00,system,P26,CA,0
-D00276,PM Approved Statement,2026-12-07 12:27:35.245674,property_manager,P26,CA,0
-D00276,Statement Sent to Resident,2026-12-07 20:27:35.245674,system,P26,CA,0
-D00276,Refund Initiated,2026-12-08 19:27:35.245674,system,P26,CA,500
-D00276,Case Closed,2026-12-08 21:27:35.245674,system,P26,CA,0
-D00276,Refund Completed,2026-12-09 19:27:35.245674,bank,P26,CA,500
-D00276,Forwarding Address Received,2026-12-12 14:49:00,resident,P26,CA,500
 D00277,Cash Deposit Offered,2026-02-12 17:44:00,system,P05,NY,1300
 D00277,Resident Chose Cash Deposit,2026-02-12 22:44:00,resident,P05,NY,1300
 D00277,Payment Initiated,2026-02-14 20:44:00,resident,P05,NY,1300
@@ -2913,15 +2882,6 @@ D00280,Funds Received in Escrow,2025-11-19 21:20:00,bank,P11,TX,750
 D00280,Receipt Sent to Resident,2025-11-19 21:49:00,system,P11,TX,750
 D00280,Move-Out Notice Received,2026-10-13 15:03:00,resident,P11,TX,750
 D00280,Resident Moved Out,2026-11-30 14:09:00,property_manager,P11,TX,750
-D00280,Move-Out Inspection Completed,2026-12-04 13:08:00,property_manager,P11,TX,750
-D00280,Deductions Drafted (AI),2026-12-04 15:12:00,ai_model,P11,TX,0
-D00280,Rules Check Passed,2026-12-04 15:12:03,rules_engine,P11,TX,0
-D00280,Statement Sent for PM Approval,2026-12-04 15:33:00,system,P11,TX,0
-D00280,Statement Sent to Resident,2026-12-04 16:33:00,system,P11,TX,0
-D00280,Refund Initiated,2026-12-05 01:33:00,system,P11,TX,750
-D00280,Case Closed,2026-12-05 03:33:00,system,P11,TX,0
-D00280,Refund Completed,2026-12-06 01:33:00,bank,P11,TX,750
-D00280,Forwarding Address Received,2026-12-08 15:11:00,resident,P11,TX,750
 D00281,Cash Deposit Offered,2025-10-26 12:38:00,system,P28,NY,1200
 D00281,Resident Chose Cash Deposit,2025-10-27 09:38:00,resident,P28,NY,1200
 D00281,Payment Initiated,2025-10-29 02:38:00,resident,P28,NY,1200
@@ -3854,17 +3814,6 @@ D00384,Payment Initiated,2025-11-14 05:40:00,resident,P07,CA,1000
 D00384,Funds Received in Escrow,2025-11-16 23:40:00,bank,P07,CA,1000
 D00384,Receipt Sent to Resident,2025-11-16 23:47:00,system,P07,CA,1000
 D00384,Move-Out Notice Received,2026-10-24 18:39:00,resident,P07,CA,1000
-D00384,Resident Moved Out,2026-12-08 09:10:00,property_manager,P07,CA,1000
-D00384,Move-Out Inspection Completed,2026-12-12 10:20:00,property_manager,P07,CA,1000
-D00384,Deductions Drafted (AI),2026-12-12 18:30:00,ai_model,P07,CA,456.24
-D00384,Rules Check Passed,2026-12-12 18:30:03,rules_engine,P07,CA,456.24
-D00384,Statement Sent for PM Approval,2026-12-12 19:49:00,system,P07,CA,456.24
-D00384,Forwarding Address Received,2026-12-16 13:31:00,resident,P07,CA,1000
-D00384,PM Approved Statement,2027-01-19 18:38:10.486494,property_manager,P07,CA,456.24
-D00384,Statement Sent to Resident,2027-01-19 19:38:10.486494,system,P07,CA,456.24
-D00384,Refund Initiated,2027-01-20 02:38:10.486494,system,P07,CA,543.76
-D00384,Case Closed,2027-01-20 04:38:10.486494,system,P07,CA,0
-D00384,Refund Completed,2027-01-21 02:38:10.486494,bank,P07,CA,543.76
 D00385,Cash Deposit Offered,2025-07-29 17:10:00,system,P28,NY,1200
 D00385,Resident Chose Cash Deposit,2025-07-31 17:10:00,resident,P28,NY,1200
 D00385,Blocked: Over State Cap,2025-07-31 17:10:02,rules_engine,P28,NY,1200
@@ -5953,17 +5902,6 @@ D00588,Payment Initiated,2025-11-17 22:39:00,resident,P01,NY,1200
 D00588,Funds Received in Escrow,2025-11-21 05:39:00,bank,P01,NY,1200
 D00588,Receipt Sent to Resident,2025-11-21 05:50:00,system,P01,NY,1200
 D00588,Move-Out Notice Received,2026-10-23 17:30:00,resident,P01,NY,1200
-D00588,Resident Moved Out,2026-12-15 08:49:00,property_manager,P01,NY,1200
-D00588,Forwarding Address Received,2026-12-18 11:17:00,resident,P01,NY,1200
-D00588,Move-Out Inspection Completed,2026-12-19 08:06:00,property_manager,P01,NY,1200
-D00588,Deductions Drafted (AI),2026-12-19 18:59:00,ai_model,P01,NY,153.67
-D00588,Rules Check Passed,2026-12-19 18:59:03,rules_engine,P01,NY,153.67
-D00588,Statement Sent for PM Approval,2026-12-19 19:18:00,system,P01,NY,153.67
-D00588,PM Approved Statement,2026-12-22 23:53:07.137668,property_manager,P01,NY,153.67
-D00588,Statement Sent to Resident,2026-12-23 01:53:07.137668,system,P01,NY,153.67
-D00588,Refund Initiated,2026-12-23 12:53:07.137668,system,P01,NY,1046.33
-D00588,Case Closed,2026-12-23 14:53:07.137668,system,P01,NY,0
-D00588,Refund Completed,2026-12-24 12:53:07.137668,bank,P01,NY,1046.33
 D00589,Cash Deposit Offered,2025-03-05 16:05:00,system,P27,FL,750
 D00589,Resident Chose Cash Deposit,2025-03-08 01:05:00,resident,P27,FL,750
 D00589,Payment Initiated,2025-03-09 14:05:00,resident,P27,FL,750

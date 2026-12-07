@@ -1,6 +1,7 @@
 """Build ../deploy: the minimum the hosted portal needs, nothing else (no .venv, uploads, n8n, UiPath, keys).
 
-  python build_vercel.py          then: cd ../deploy && vercel deploy --prod
+  python build_vercel.py          then commit deploy/ and push to main: the Vercel project (root directory "deploy")
+                                  builds every push. Don't run `vercel deploy` from the repo root (it would upload everything).
 """
 import shutil, subprocess, sys
 from pathlib import Path

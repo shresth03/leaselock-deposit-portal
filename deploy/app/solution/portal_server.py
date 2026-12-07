@@ -53,7 +53,10 @@ CATS = {"damage", "cleaning", "unpaid_rent", "other"}
 STATE_NAME = {"CA": "California", "TX": "Texas", "CO": "Colorado", "WA": "Washington", "NY": "New York", "FL": "Florida", "GA": "Georgia",
               "IL": "Illinois", "MA": "Massachusetts", "AZ": "Arizona", "NJ": "New Jersey", "NC": "North Carolina", "OH": "Ohio", "PA": "Pennsylvania"}
 LOCK = threading.Lock()                       # one writer at a time (approve/refund are read-modify-write)
-DEMO = {"as_of": None}                        # demo-only date jump for the dispute window
+DEMO = {"as_of": None}                        # demo date jump (deadlines, clearing, dispute window)
+# The demo runs on a fixed clock: the sample data's "today". Every date in the app comes from as_of(),
+# so countdowns and statuses look the same whichever day the demo is opened.
+DEMO_BASE = date.fromisoformat(json.loads((Path(__file__).resolve().parent / "data" / "sample_moveouts.json").read_text())[0]["today"])
 _cache: dict = {}
 
 
@@ -78,15 +81,19 @@ def audit(cid, activity, who, detail=""):
         w = csv.writer(f)
         if new:
             w.writerow(["case_id", "activity", "timestamp", "resource", "detail"])
-        w.writerow([cid, activity, datetime.now().isoformat(sep=" ", timespec="seconds"), who, detail])
-
-
-def now():
-    return datetime.now().isoformat(timespec="seconds")
+        w.writerow([cid, activity, now().replace("T", " "), who, detail])
 
 
 def as_of():
-    return DEMO["as_of"] or date.today()
+    return DEMO["as_of"] or DEMO_BASE
+
+
+def now():
+    """Timestamps follow the demo clock: the demo date plus the real time of day."""
+    return datetime.combine(as_of(), datetime.now().time()).isoformat(timespec="seconds")
+
+
+insp._now = now                                     # inspection timestamps follow the same clock
 
 
 # ------------------------------------------------------------------ case model
@@ -98,6 +105,7 @@ def all_cases():
         c["evidence"] = c["evidence"] + o.get("evidence_added", [])
         if o.get("forwarding_address"):
             c["forwarding_address"] = o["forwarding_address"]
+        c["today"] = as_of().isoformat()                # one clock for deadlines everywhere
         out.append(c)
     return out
 
@@ -111,6 +119,8 @@ def get_case(cid):
 
 def ai_result(case):
     drafter = ai.draft_with_claude if os.environ.get("PORTAL_LIVE") == "1" and os.environ.get("ANTHROPIC_API_KEY") else ai.draft_offline
+    # Inspection findings reach the statement as their own lines (working_lines), never through the AI draft
+    case = {**case, "evidence": [e for e in case["evidence"] if not e["id"].startswith("INSP-")]}
     key = json.dumps(case, sort_keys=True) + drafter.__name__
     if key not in _cache:
         _cache[key] = ai.run_case(case, drafter)
@@ -125,11 +135,12 @@ def due_for(case, res):
     return d
 
 
+EDITABLE = ("DRAFT", "NEEDS_FIX", "SENT_BACK", "OVERDUE", "ESCALATED")
+
+
 def stage_of(cid, res):
     a = load(APPROVALS, {}).get(f"refund-{cid}")
     wf = load(WORKFLOW, {}).get(cid, {})
-    if a and a["decision"] == "ESCALATED":
-        return "ESCALATED"
     if a and a["decision"] == "APPROVED":
         rec = load(payouts.PAYOUTS, {}).get(cid, {})
         if rec.get("status") in ("REFUNDED", "REFUND_PENDING", "NO_REFUND_DUE"):
@@ -137,6 +148,8 @@ def stage_of(cid, res):
         return "APPROVED"
     if wf.get("stage") == "SUBMITTED":
         return "SUBMITTED"
+    if wf.get("escalated_at"):
+        return "ESCALATED"
     if res["status"] == "ESCALATE_LEGAL":
         return "OVERDUE"
     if wf.get("stage") == "SENT_BACK":
@@ -144,11 +157,44 @@ def stage_of(cid, res):
     return "NEEDS_FIX" if res["status"] == "NEEDS_HUMAN" else "DRAFT"
 
 
+LATE_MESSAGE = ("We are returning your full security deposit. Our itemized statement was not sent within the time your "
+                "state allows, so no deductions are being taken. We apologize for the delay.")
+
+
+def _findings(cid):
+    rep = insp.all_reports().get(f"{cid}-move_out") or {}
+    return rep.get("findings", [])
+
+
 def working_lines(cid, res):
-    """What the statement currently says: saved/submitted edits, else the AI draft."""
+    """What the statement currently says: saved/submitted edits, else the AI draft, plus chargeable
+    move-out inspection findings (a waived finding is listed as not charged)."""
     wf = load(WORKFLOW, {}).get(cid, {})
-    d = res.get("draft") or {"deductions": [], "excluded_items": [], "resident_message": ""}
-    return wf.get("lines", d["deductions"]), d.get("excluded_items", []), wf.get("message", d.get("resident_message", ""))
+    d = res.get("draft") or {"deductions": [], "excluded_items": [],
+                             "resident_message": LATE_MESSAGE if res.get("status") == "ESCALATE_LEGAL" else ""}
+    lines = [dict(l) for l in wf.get("lines", d["deductions"])]
+    excl = list(d.get("excluded_items", []))
+    if res.get("status") != "ESCALATE_LEGAL":            # late statements: no deductions at all
+        cited = {e for l in lines for e in l.get("evidence_ids", [])}
+        for f in _findings(cid):
+            ev = f"INSP-{f['id']}"
+            if f.get("decision", {}).get("outcome") == "waived":
+                lines = [l for l in lines if ev not in l.get("evidence_ids", [])]
+                excl.append({"item": f["description"], "reason": "Waived after the resident disputed it"})
+            elif f["chargeable"] and ev not in cited:
+                lines.append({"item": f"{f['room']}: {f['description']}", "category": "damage", "amount": f["cost"],
+                              "evidence_ids": [ev], "pre_existing": False, "reasoning": "Move-out inspection finding (not in move-in photos)"})
+    return lines, excl, wf.get("message", d.get("resident_message", ""))
+
+
+def _statement_ready(cid):
+    """Money moves only on finished evidence: move-out inspection signed by both sides, no undecided dispute."""
+    rep = insp.all_reports().get(f"{cid}-move_out")
+    if rep and not rep.get("locked_at"):
+        raise ApiError(409, "Finish the move-out inspection first: both the resident and the manager must sign it")
+    open_f = [f["id"] for f in _findings(cid) if f["tenant"]["response"] == "dispute" and not f.get("decision")]
+    if open_f:
+        raise ApiError(409, f"Decide the resident's dispute first ({', '.join(open_f)}): uphold or waive each one")
 
 
 def summary(c):
@@ -159,7 +205,7 @@ def summary(c):
     today = date.fromisoformat(c["today"])
     a = load(APPROVALS, {}).get(f"refund-{cid}") or {}
     lines, excl, msg = working_lines(cid, res)
-    chk = ai.verify(c, {"deductions": lines, "excluded_items": excl, "resident_message": msg}) if res.get("draft") else None
+    chk = ai.verify(c, {"deductions": lines, "excluded_items": excl, "resident_message": msg}) if res.get("draft") or res.get("status") == "ESCALATE_LEGAL" else None
     rr = (chk or {}).get("rules") or {}
     wf = load(WORKFLOW, {}).get(cid, {})
     return {"id": cid, "resident": prof.get("resident", cid), "unit": prof.get("unit", ""), "property": prof.get("property", ""),
@@ -179,7 +225,7 @@ def detail(cid):
     r = rules.rule(c["state"])
     prof = load(PROFILES, {}).get(cid, {})
     lines, excl, msg = working_lines(cid, res)
-    chk = ai.verify(c, {"deductions": lines, "excluded_items": excl, "resident_message": msg}) if res.get("draft") else None
+    chk = ai.verify(c, {"deductions": lines, "excluded_items": excl, "resident_message": msg}) if res.get("draft") or res.get("status") == "ESCALATE_LEGAL" else None
     rec = load(payouts.PAYOUTS, {}).get(cid, {})
     elig = owner_payouts.eligibility(cid, as_of())
     act = []
@@ -231,7 +277,10 @@ def clean_lines(raw):
             raise ApiError(400, f"amount for '{item}' is not a number")
         if not item or not 0 <= amt <= 100000:
             raise ApiError(400, "each charge needs a description and an amount between 0 and 100,000")
-        ev = [str(e)[:20] for e in (l.get("evidence_ids") or [])][:10]
+        raw_ev = l.get("evidence_ids") or []
+        if not isinstance(raw_ev, list):
+            raise ApiError(400, f"evidence for '{item}' must be a list of evidence ids")
+        ev = [str(e)[:20] for e in raw_ev][:10]
         out.append({"item": item, "category": cat, "amount": amt, "evidence_ids": ev,
                     "pre_existing": bool(l.get("pre_existing")), "reasoning": str(l.get("reasoning") or "Added by staff")[:300]})
     return out
@@ -257,8 +306,12 @@ def act_save(cid, body, submit=False):
     role = role_of(body)
     c = get_case(cid); res = ai_result(c)
     st = stage_of(cid, res)
-    if st not in ("DRAFT", "NEEDS_FIX", "SENT_BACK"):
+    if st not in EDITABLE:
         raise ApiError(409, f"Statement is {st.lower().replace('_', ' ')}; it can't be edited now")
+    if submit and role != "agent":
+        raise ApiError(403, "The leasing agent submits; the community manager approves (two different people)")
+    if submit:
+        _statement_ready(cid)
     lines = clean_lines(body.get("lines"))
     msg = str(body.get("message", ""))[:2000]
     _, excl, _ = working_lines(cid, res)
@@ -287,6 +340,7 @@ def act_approve(cid, body):
     wf = load(WORKFLOW, {}).get(cid, {})
     if wf.get("submitted_role") == role:
         raise ApiError(403, "The person who submitted a statement can't approve it")
+    _statement_ready(cid)
     _, excl, _ = working_lines(cid, res)
     v = ai.verify(c, {"deductions": wf["lines"], "excluded_items": excl, "resident_message": wf.get("message", "")})
     if v["blocks"]:
@@ -329,15 +383,16 @@ def act_escalate(cid, body):
     c = get_case(cid); res = ai_result(c)
     if stage_of(cid, res) != "OVERDUE":
         raise ApiError(409, "Only overdue cases go to legal from here")
-    ap = load(APPROVALS, {})
-    ap.setdefault(f"refund-{cid}", {"by": ROLES[role], "at": now(), "decision": "ESCALATED", "refund": 0})
-    save(APPROVALS, ap)
+    wf = load(WORKFLOW, {})
+    wf.setdefault(cid, {}).update(escalated_at=now(), escalated_by=ROLES[role])
+    save(WORKFLOW, wf)
     audit(cid, "Escalated to Legal", ROLES[role], res.get("reason", ""))
     return detail(cid)
 
 
 def act_refund(cid, body):
-    role_of(body)
+    if role_of(body) != "manager":
+        raise ApiError(403, "Only the community manager can retry a refund")
     try:
         payouts.issue_refund(cid, payouts.gateway())
     except payouts.PayoutBlocked as e:
@@ -362,10 +417,18 @@ def act_question(cid, body):
     if not note:
         raise ApiError(400, "Tell us what you'd like to ask about")
     c = get_case(cid)
-    if stage_of(cid, ai_result(c)) not in ("APPROVED", "REFUND_SENT", "SETTLED"):
+    st = stage_of(cid, ai_result(c))
+    if st == "SETTLED":
+        raise ApiError(409, "This deposit is fully settled; contact the leasing office")
+    if st not in ("APPROVED", "REFUND_SENT"):
         raise ApiError(409, "The statement hasn't been sent yet")
     wf = load(WORKFLOW, {})
-    wf.setdefault(cid, {})["question"] = {"line": line, "note": note, "at": now(), "status": "open"}
+    e = wf.setdefault(cid, {})
+    if (e.get("question") or {}).get("status") == "open":
+        raise ApiError(409, "Your earlier question is still open; we'll answer it first")
+    q = {"line": line, "note": note, "at": now(), "status": "open"}
+    e["question"] = q
+    e.setdefault("questions", []).append(q)
     save(WORKFLOW, wf)
     owner_payouts.set_dispute(cid, "open")
     audit(cid, "Resident Questioned a Charge", "resident", f"{line}: {note}"[:200])
@@ -380,7 +443,10 @@ def act_resolve(cid, body):
     if not q or q.get("status") != "open":
         raise ApiError(409, "No open question")
     q.update(status="resolved", resolved_at=now(), answer=str(body.get("answer", ""))[:1000])
+    if wf[cid].get("questions"):
+        wf[cid]["questions"][-1] = q
     save(WORKFLOW, wf)
+    audit(cid, "Resident Question Resolved", ROLES["manager"], q["answer"][:200])
     owner_payouts.set_dispute(cid, "resolved")
     return detail(cid)
 
@@ -391,15 +457,18 @@ def act_forwarding(cid, body):
     except ValueError:
         raise ApiError(400, "date must be YYYY-MM-DD")
     c = get_case(cid)
-    if not date.fromisoformat(c["move_out"]) <= d <= date.fromisoformat(c["today"]):
-        raise ApiError(400, "date must be between move-out and today")
+    if stage_of(cid, ai_result(c)) not in ("DRAFT", "NEEDS_FIX", "SENT_BACK", "OVERDUE"):
+        raise ApiError(409, "The statement is already submitted; the forwarding address date can't change now")
+    if not date.fromisoformat(c["move_out"]) <= d <= as_of():
+        raise ApiError(400, f"date must be between move-out ({c['move_out']}) and today ({as_of().isoformat()})")
+    old = c.get("forwarding_address")
     ov = load(OVERRIDES, {})
     ov.setdefault(cid, {})["forwarding_address"] = d.isoformat()
     addr = str(body.get("address", "")).strip()[:200]
     if addr:
         ov[cid]["forwarding_text"] = addr
     save(OVERRIDES, ov)
-    audit(cid, "Forwarding Address Received", ROLES.get(body.get("role"), "resident"), d.isoformat())
+    audit(cid, "Forwarding Address Received", ROLES.get(body.get("role"), "resident"), d.isoformat() + (f" (was {old})" if old and old != d.isoformat() else ""))
     return detail(cid)
 
 
@@ -453,7 +522,8 @@ def mi_view(m, st):
             "state_name": STATE_NAME.get(m["state"], m["state"]), "cap_ok": ok, "cap_note": cap_note,
             "holding": hold, "holding_note": hold_note, "keys_ready": status in ("PAID", "ZERO_ACTIVE"),
             "days_to_move_in": (date.fromisoformat(m["move_in"]) - as_of()).days, "demo_bank": DEMO_BANK,
-            "return_days": rules.rule(m["state"]).return_days, "as_of": as_of().isoformat(),
+            "return_days": rules.rule(m["state"]).return_days, "clock_start": rules.rule(m["state"]).clock_start,
+            "checklist_first": m["state"] in CHECKLIST_FIRST, "as_of": as_of().isoformat(),
             "inspection": _insp_brief(f"{m['id']}-move_in")}
 
 
@@ -490,6 +560,8 @@ def mi_choose(mid, body):
         st.update(choice="deposit", chosen_at=now())
         _mi_save(stt, mid, "Chose to pay a deposit")
     else:
+        for k in ("method", "receipt", "payment_id", "paid_at", "clears_on", "return_reason"):
+            st.pop(k, None)
         st.update(choice="zero", status="ZERO_ACTIVE", chosen_at=now())
         _mi_save(stt, mid, "Chose zero deposit")
     return mi_view(m, stt[mid])
@@ -508,6 +580,9 @@ def mi_pay(mid, body):
     ok, why = rules.check_deposit_amount(m["state"], m["rent"], m["deposit"])
     if not ok:
         raise ApiError(422, why)
+    if m["state"] in CHECKLIST_FIRST and not (_insp_db().get(f"{mid}-move_in") or {}).get("locked_at"):
+        raise ApiError(409, f"{STATE_NAME.get(m['state'], m['state'])} law requires a signed move-in checklist before a deposit "
+                            "is collected. Finish the move-in inspection with the manager first.")
     attempt = len([e for e in st.get("events", []) if "started" in e["what"] or "Paid" in e["what"]]) + 1
     receipt = f"DEP-{20460 + int(mid[1:]) % 100}{attempt}"
     if method == "card":
@@ -532,7 +607,8 @@ def mi_change(mid, body):
     st = stt[mid]
     if st["status"] not in ("WAITING", "RETURNED"):
         raise ApiError(409, "Already settled; contact the leasing office to change")
-    st.pop("choice", None)
+    for k in ("choice", "method", "receipt", "payment_id", "paid_at", "clears_on"):
+        st.pop(k, None)
     _mi_save(stt, mid, "Went back to change the choice")
     return mi_view(m, stt[mid])
 
@@ -603,11 +679,16 @@ RID = r"((?:D\d{5}|M\d{4})-(?:move_in|move_out))"
 def _insp_db():
     db = insp.all_reports()
     if not db:
-        db = insp.seed(json.loads((DATA / "sample_moveouts.json").read_text()), _mi_cfg()["move_ins"])
+        db = insp.seed(json.loads((DATA / "sample_moveouts.json").read_text()), _mi_cfg()["move_ins"],
+                       open_move_outs=SEED_OPEN_MOVE_OUTS, signed_move_ins=[m["id"] for m in _mi_cfg()["move_ins"]
+                                                                            if m["state"] in CHECKLIST_FIRST and m.get("start") != "invited"])
     return db
 
 
-def _who(lease):
+def _who(lease, phase=None):
+    if phase == "move_in" and lease.startswith("D"):    # past lease: the move-in report is dated when it was made
+        rep = insp.all_reports().get(f"{lease}-move_in") or {}
+        return {**_who(lease), "date": (rep.get("created") or "")[:10] or None}
     if lease.startswith("M"):
         m = next((m for m in _mi_cfg()["move_ins"] if m["id"] == lease), {})
         return {"resident": m.get("resident"), "unit": m.get("unit"), "property": m.get("property"), "date": m.get("move_in"), "state": m.get("state")}
@@ -625,12 +706,19 @@ def _insp_brief(rid):
             "covered": {p: sum(r["done"] for r in v["coverage"][p]) for p in insp.PARTIES}, "findings": len(rep["findings"])}
 
 
+SEED_OPEN_MOVE_OUTS = ("D90001",)                  # demo: this resident hasn't done their move-out walk-through yet
+CHECKLIST_FIRST = {"WA"}                           # RCW 59.18.260: signed move-in checklist before any deposit is collected
+
+
 def _insp_blocked(rid):
-    """A new resident's move-in inspection opens only after the deposit step is finished (paid and cleared, or zero deposit)."""
+    """A new resident's move-in inspection opens only after the deposit step is finished (paid and cleared, or zero
+    deposit), except where state law requires the checklist before the deposit (then it opens first)."""
     lease = rid.split("-")[0]
     if not lease.startswith("M"):
         return None
     m, stt = move_in(lease)
+    if m["state"] in CHECKLIST_FIRST:
+        return None
     v = mi_view(m, stt[lease])
     if v["keys_ready"]:
         return None
@@ -653,7 +741,8 @@ def insp_list():
         out.append({"id": rid, "lease": rep["lease"], "phase": rep["phase"], "rooms": len(rep["rooms"]),
                     "status": "WAITING_DEPOSIT" if _insp_blocked(rid) else v["status"],
                     "covered": cov, "signed": rep["signed"], "findings": len(rep["findings"]),
-                    "disputed": sum(f["tenant"]["response"] == "dispute" for f in rep["findings"]), **_who(rep["lease"])})
+                    "disputed": sum(f["tenant"]["response"] == "dispute" and not f.get("decision") for f in rep["findings"]),
+                    **_who(rep["lease"], rep["phase"])})
     order = {"IN_PROGRESS": 0, "WAITING_SIGNATURE": 1, "READY_TO_SIGN": 1, "NOT_STARTED": 2, "WAITING_DEPOSIT": 3, "LOCKED": 4}
     out.sort(key=lambda x: (order[x["status"]], x["phase"] != "move_out", x["lease"]))
     return out
@@ -664,8 +753,25 @@ def insp_detail(rid):
     _, rep = insp.get(rid)
     v = insp.view(rep)
     other = insp.all_reports().get(f"{rep['lease']}-{'move_in' if rep['phase'] == 'move_out' else 'move_out'}")
-    return {**v, **_who(rep["lease"]), "baseline": insp.view(other) if other and rep["phase"] == "move_out" else None,
+    return {**v, **_who(rep["lease"], rep["phase"]), "baseline": insp.view(other) if other and rep["phase"] == "move_out" else None,
             "blocked": _insp_blocked(rid)}
+
+
+def _room(body):
+    r = body.get("room")
+    if isinstance(r, bool) or not isinstance(r, int):
+        raise ApiError(400, "room must be a room number")
+    return r
+
+
+def _statement_open(lease, what):
+    """Findings and responses belong to the statement being prepared; after submission the record is closed."""
+    if not lease.startswith("D"):
+        return
+    st = stage_of(lease, ai_result(get_case(lease)))
+    if st not in ("DRAFT", "NEEDS_FIX", "SENT_BACK"):
+        raise ApiError(409, f"The statement is {st.lower().replace('_', ' ')}; {what} can't change now. "
+                            + ("Ask a question about a charge from the statement instead." if st in ("APPROVED", "REFUND_SENT") else ""))
 
 
 def insp_action(rid, what, body):
@@ -673,10 +779,11 @@ def insp_action(rid, what, body):
     if what in ("note", "sign", "delete"):
         _insp_gate(rid)
     party = body.get("party")
+    lease = rid.split("-")[0]
     if what == "delete":
         return insp.delete(rid, str(body.get("item")), party)
     if what == "note":
-        return insp.set_note(rid, int(body.get("room", -1)), party, body.get("note"))
+        return insp.set_note(rid, _room(body), party, body.get("note"))
     if what == "sign":
         r = insp.sign(rid, party)
         audit(rid.split("-")[0], f"Inspection signed ({rid.split('-', 1)[1].replace('_', '-')})", insp.PARTIES.get(party, party))
@@ -684,6 +791,8 @@ def insp_action(rid, what, body):
     if what == "finding":
         if party != "pm":
             raise ApiError(403, "Only the property manager records findings")
+        _room(body)
+        _statement_open(lease, "findings")
         r = insp.add_finding(rid, body)
         _cache.clear()                                  # new evidence on the case: redraft against it
         audit(rid.split("-")[0], "Inspection finding recorded", "Property manager", body.get("description", "")[:120])
@@ -691,10 +800,18 @@ def insp_action(rid, what, body):
     if what == "respond":
         if party != "tenant":
             raise ApiError(403, "Only the tenant responds to findings")
+        _statement_open(lease, "responses")
         r = insp.respond(rid, str(body.get("finding")), body)
-        if body.get("response") == "dispute" and rid.startswith("D"):
-            owner_payouts.set_dispute(rid.split("-")[0], "open")   # disputed money stays put until resolved
-        audit(rid.split("-")[0], f"Tenant {'disputed' if body.get('response') == 'dispute' else 'agreed with'} a finding", "Tenant", body.get("note", "")[:120])
+        _cache.clear()
+        audit(lease, f"Tenant {'disputed' if body.get('response') == 'dispute' else 'agreed with'} a finding", "Tenant", str(body.get("note", ""))[:120])
+        return r
+    if what == "decide":
+        if party != "pm":
+            raise ApiError(403, "Only the property manager decides a disputed finding")
+        _statement_open(lease, "decisions")
+        r = insp.decide(rid, str(body.get("finding")), body)
+        _cache.clear()
+        audit(lease, f"Disputed finding {body.get('outcome')}", "Property manager", str(body.get("note", ""))[:120])
         return r
     raise ApiError(404, "not found")
 
@@ -715,13 +832,13 @@ def payments():
         out.append({"id": d["id"], "resident": d["resident"], "unit": d["unit"], "property": d["property"], "stage": d["stage"],
                     "deposit": d["deposit"], "refund": d["refund"], "deductions": d["deductions"], "balance_owed": d["balance_owed"],
                     "approved_at": d["approved_at"], "refund_status": p.get("status"), "refund_id": p.get("refund_id"), "refund_error": p.get("error"),
-                    "owner": o, "dispute": (d.get("dispute") or {}).get("status") == "open" or (d.get("question") or {}).get("status") == "open"})
+                    "owner": o, "dispute": (d.get("question") or {}).get("status") == "open"})
     paid_in = sum(x["amount"] for x in money_in if x["status"] == "PAID")
     return {"money_in": money_in, "fees": fees, "cases": out, "gateway": _gw_name(), "as_of": as_of().isoformat(),
             "totals": {"collected": paid_in, "clearing": sum(x["amount"] for x in money_in if x["status"] == "CLEARING"),
                        "refunded": sum(x["refund"] or 0 for x in out if x["refund_status"] in ("REFUNDED", "REFUND_PENDING")),
                        "owner_paid": sum((x["owner"].get("paid") or {}).get("amount", 0) for x in out) / 100,
-                       "on_hold": sum(x["deductions"] or 0 for x in out if x["dispute"] and not x["owner"].get("paid"))}}
+                       "on_hold": sum(min(x["deductions"] or 0, x["deposit"]) for x in out if x["dispute"] and not x["owner"].get("paid"))}}
 
 
 def dashboard():
@@ -733,7 +850,7 @@ def dashboard():
         reconcile.main()
     bank = list(csv.DictReader(open(DATA / "reconciliation_exceptions.csv")))
     held = sum(float(r["deposit_amount"]) for r in csv.DictReader(open(DATA / "deposits.csv")) if r.get("status", "ACTIVE") != "CLOSED")
-    return {"today": all_cases()[0]["today"], "cases": cs, "bank_exceptions": len(bank),
+    return {"today": as_of().isoformat(), "cases": cs, "bank_exceptions": len(bank),
             "bank_gap": round(sum(float(b["difference"] or 0) for b in bank), 2), "held": held,
             "move_ins": move_ins(),
             "kpi": {"move_ins": sum(0 <= m["days_to_move_in"] <= 30 for m in move_ins()),
@@ -775,6 +892,15 @@ MI_ACTIONS = {"choose": mi_choose, "pay": mi_pay, "change": mi_change, "remind":
 
 # ------------------------------------------------------------------ HTTP
 class Handler(BaseHTTPRequestHandler):
+    timeout = 30                                        # a client that stops sending can't hold a thread forever
+
+    def _length(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return None
+        return n if n >= 0 else None
+
     def _host_ok(self):
         host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
         if HOSTED:
@@ -815,7 +941,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _login(self):
         from urllib.parse import parse_qs
-        n = int(self.headers.get("Content-Length") or 0)
+        n = self._length() or 0
         if n > 1024:
             return self._send(413, {"error": "too large"})
         got = (parse_qs(self.rfile.read(n).decode("utf-8", "replace")).get("passcode") or [""])[0]
@@ -840,7 +966,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._wrong_host()
         p = self.path.split("?")[0]
         if HOSTED and p == "/login":
-            err = '<div class="e">That passcode didn\'t work.</div>' if "e=1" in self.path else ""
+            from urllib.parse import parse_qs, urlsplit
+            bad = parse_qs(urlsplit(self.path).query).get("e") == ["1"]
+            err = '<div class="e">That passcode didn\'t work.</div>' if bad else ""
             return self._send(200, LOGIN_PAGE.replace("ERR", err).encode(), "text/html")
         if not self._authed():
             if p.startswith("/api/") or p.startswith("/media/"):
@@ -849,6 +977,20 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if p in ("/", "/index.html"):
                 return self._send(200, PAGE.read_bytes(), "text/html")
+            if p.startswith("/api/"):
+                with LOCK:
+                    return self._api_get(p)
+            m = re.fullmatch(r"/media/" + RID + r"/([0-9a-f]{12})", p)
+            if m:
+                return self._media(*insp.media_path(m.group(1), m.group(2)))
+        except (ApiError, insp.InspectionError) as e:
+            return self._send(e.code, {"error": e.msg})
+        except Exception as e:
+            return self._send(500, {"error": f"{type(e).__name__}"})
+        self._send(404, {"error": "not found"})
+
+    def _api_get(self, p):
+        try:
             if p == "/api/dashboard":
                 return self._send(200, dashboard())
             if p == "/api/leaselock":
@@ -860,9 +1002,6 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r"/api/inspection/" + RID, p)
             if m:
                 return self._send(200, insp_detail(m.group(1)))
-            m = re.fullmatch(r"/media/" + RID + r"/([0-9a-f]{12})", p)
-            if m:
-                return self._media(*insp.media_path(m.group(1), m.group(2)))
             m = re.fullmatch(r"/api/case/(D\d{5})", p)
             if m:
                 return self._send(200, detail(m.group(1)))
@@ -872,14 +1011,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, mi_view(mi, stt[mi["id"]]))
         except (ApiError, insp.InspectionError) as e:
             return self._send(e.code, {"error": e.msg})
+        except Exception as e:
+            return self._send(500, {"error": f"{type(e).__name__}"})
         self._send(404, {"error": "not found"})
 
     def _media(self, path, ctype):
         """Serve one stored inspection file. Byte ranges for video (Safari needs them)."""
         size = path.stat().st_size
         rng = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range") or "")
+        if rng and not (rng.group(1) or rng.group(2)):
+            rng = None
         start, end = 0, size - 1
-        if rng and (rng.group(1) or rng.group(2)):
+        if rng:
             if rng.group(1):
                 start = int(rng.group(1)); end = int(rng.group(2)) if rng.group(2) else size - 1
             else:
@@ -905,8 +1048,8 @@ class Handler(BaseHTTPRequestHandler):
     def _upload(self, rid):
         from urllib.parse import parse_qs, urlparse
         q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
-        n = int(self.headers.get("Content-Length") or 0)
-        if n <= 0:
+        n = self._length()
+        if not n:
             return self._send(400, {"error": "empty upload"})
         if n > insp.MAX_VIDEO:
             return self._send(413, {"error": f"File too large (max {insp.MAX_VIDEO // 1_000_000} MB)"})
@@ -934,14 +1077,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(e.code, {"error": e.msg})
             except ValueError:
                 return self._send(400, {"error": "bad room"})
-        n = int(self.headers.get("Content-Length") or 0)
+        n = self._length()
+        if n is None:
+            return self._send(400, {"error": "bad Content-Length"})
         if n > 65536:
             return self._send(413, {"error": "too large"})
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError
-        except ValueError:
+        except (ValueError, RecursionError):
             return self._send(400, {"error": "body must be a JSON object"})
         p = self.path.split("?")[0]
         try:
@@ -950,7 +1095,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, reset())
                 if p == "/api/demo-date":
                     v = body.get("date")
-                    DEMO["as_of"] = date.fromisoformat(v) if v else None
+                    try:
+                        d = date.fromisoformat(v) if v else None
+                    except (TypeError, ValueError):
+                        return self._send(400, {"error": "date must be YYYY-MM-DD"})
+                    if d and not DEMO_BASE <= d <= DEMO_BASE + timedelta(days=366):
+                        return self._send(400, {"error": "demo date must be within a year after the demo start"})
+                    DEMO["as_of"] = d
+                    _cache.clear()
                     return self._send(200, {"as_of": as_of().isoformat()})
                 m = re.fullmatch(r"/api/inspection/" + RID + r"/([a-z]+)", p)
                 if m:
@@ -964,7 +1116,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ApiError, insp.InspectionError) as e:
             return self._send(e.code, {"error": e.msg})
         except Exception as e:                          # report, don't hang the page
-            return self._send(500, {"error": f"{type(e).__name__}: {e}"})
+            sys.stderr.write(f"[portal] error: {type(e).__name__}: {e}\n")
+            return self._send(500, {"error": f"Something went wrong ({type(e).__name__})"})
         self._send(404, {"error": "not found"})
 
     def log_message(self, fmt, *args):

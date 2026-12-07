@@ -1,5 +1,5 @@
 """End-to-end workflow check for the deposit portal: deposit -> payment -> move-in inspection ->
-move-out finding -> dispute -> statement -> approval -> refund/owner hold. Resets demo data before and after.
+move-out inspection -> finding -> dispute -> decision -> statement -> approval -> refund/owner hold -> late full refund. Resets demo data before and after.
 
   python3 e2e_check.py                                   # local portal on 127.0.0.1:8600
   python3 e2e_check.py https://<your-app>.vercel.app "$(cat ../.portal-passcode)"   # hosted demo
@@ -7,8 +7,11 @@ move-out finding -> dispute -> statement -> approval -> refund/owner hold. Reset
 import io, json, struct, sys, zlib, http.cookiejar, urllib.request, urllib.parse
 from urllib.error import HTTPError
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8600").rstrip("/")
-CODE = sys.argv[2] if len(sys.argv) > 2 else None
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+BASE = (args[0] if args else "http://127.0.0.1:8600").rstrip("/")
+CODE = args[1] if len(args) > 1 else None
+if not BASE.startswith(("http://127.0.0.1", "http://localhost")) and "--reset-ok" not in sys.argv:
+    sys.exit("This check resets the demo data before and after. Add --reset-ok to run it against " + BASE)
 jar = http.cookiejar.CookieJar()
 op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 op.addheaders = [("User-Agent", "e2e-check"), ("Origin", BASE), ("X-Portal", "1")]
@@ -65,7 +68,8 @@ if CODE:
         op.open(req, timeout=30)
     except HTTPError:
         pass
-    check("Sign in with passcode", any(c.name == "pp" for c in jar))
+    if not check("Sign in with passcode", any(c.name == "pp" for c in jar)):
+        sys.exit("Sign-in failed (wrong passcode, or http instead of https); stopping.")
 
 s, _ = call("POST", "/api/reset");                       check("Reset demo data", s == 200, s)
 s, dash = call("GET", "/api/dashboard");                 check("PM dashboard loads", s == 200 and dash.get("cases"), s)
@@ -119,43 +123,70 @@ if item:
     except HTTPError as e:
         check("Photo served", False, e.code)
 
-# ---------------------------------------------------------------- move-out: finding -> dispute -> statement -> approve -> payouts
-case = next(c for c in dash["cases"] if c["stage"] in ("DRAFT", "NEEDS_FIX"))
-cid = case.get("case_id", case.get("id"))
+# ---------------------------------------------------------------- move-out: inspection -> finding -> dispute -> decision -> statement -> approve -> payouts
+cid = "D90001"                                           # seeded with the resident's move-out walk-through still to do
 rid_out = f"{cid}-move_out"
-print(f"\n-- Move-out {cid} (stage {case['stage']})")
+print(f"\n-- Move-out {cid}")
 s, rep = call("GET", f"/api/inspection/{rid_out}");      check("Move-out report loads", s == 200, s)
-ok, ids = cover(rid_out, "pm", len(rep.get("rooms", [])), 200)
+s, d = call("GET", f"/api/case/{cid}")
+s, j = call("POST", f"/api/case/{cid}/submit", {"role": "agent", "lines": d["lines"], "message": d["message"]})
+check("Statement can't be submitted before the move-out inspection is signed", s == 409, s)
+ok, info = cover(rid_out, "tenant", len(rep.get("rooms", [])), 300); check("Resident photographs every room at move-out", ok, info)
+s, j = call("POST", f"/api/inspection/{rid_out}/sign", {"party": "tenant"}); check("Resident signs move-out", s == 200, f"{s} {j}")
+s, j = call("POST", f"/api/inspection/{rid_out}/sign", {"party": "pm"});     check("Manager signs move-out", s == 200, f"{s} {j}")
 s, rep = call("GET", f"/api/inspection/{rid_out}")
-media = [it["id"] for it in rep["rooms"][1]["items"] if it.get("party", "pm") == "pm"][:1]
+media = [it["id"] for it in rep["rooms"][1]["items"] if it.get("party") == "pm"][:1]
 s, j = call("POST", f"/api/inspection/{rid_out}/finding", {"party": "tenant", "room": 1, "media": media, "baseline": "not_visible", "description": "x", "cost": 10})
 check("Tenant can't record findings", s == 403, s)
 s, j = call("POST", f"/api/inspection/{rid_out}/finding", {"party": "pm", "room": 1, "media": [], "baseline": "not_visible", "description": "Hole in wall", "cost": 120})
 check("Finding without photo evidence is refused", s == 422, s)
-s, j = call("POST", f"/api/inspection/{rid_out}/finding", {"party": "pm", "room": 1, "media": media, "baseline": "not_visible", "description": "Hole in bedroom wall", "cost": 120})
+s, d0 = call("GET", f"/api/case/{cid}")
+s, j = call("POST", f"/api/inspection/{rid_out}/finding", {"party": "pm", "room": 1, "media": media, "baseline": "not_visible", "description": "Hole in living room wall", "cost": 120})
 check("Manager records finding citing a photo", s == 200, f"{s} {j}")
+s, d = call("GET", f"/api/case/{cid}")
+check("Finding adds its cost to the statement", round(d["deductions"] - d0["deductions"], 2) == 120, (d0["deductions"], d["deductions"]))
 s, rep = call("GET", f"/api/inspection/{rid_out}")
 fid = (rep.get("findings") or [{}])[-1].get("id")
 s, j = call("POST", f"/api/inspection/{rid_out}/respond", {"party": "tenant", "finding": fid, "response": "dispute", "note": ""})
 check("Dispute needs a reason", s == 400, s)
 s, j = call("POST", f"/api/inspection/{rid_out}/respond", {"party": "tenant", "finding": fid, "response": "dispute", "note": "That hole was there at move-in"})
 check("Tenant disputes the finding", s == 200, f"{s} {j}")
+s, d = call("GET", f"/api/case/{cid}")
+s, j = call("POST", f"/api/case/{cid}/submit", {"role": "agent", "lines": d["lines"], "message": d["message"]})
+check("Statement waits for the manager's decision on the dispute", s == 409, s)
+s, j = call("POST", f"/api/inspection/{rid_out}/decide", {"party": "pm", "finding": fid, "outcome": "upheld", "note": "Move-in photos show a clean wall"})
+check("Manager upholds the finding", s == 200, f"{s} {j}")
 
 s, d = call("GET", f"/api/case/{cid}")
-check("Case shows the inspection evidence", any("INSP" in json.dumps(l) for l in d.get("lines", [])) or "INSP" in json.dumps(d), "no INSP evidence")
 body = {"role": "agent", "lines": d["lines"], "message": d.get("message", "")}
 s, j = call("POST", f"/api/case/{cid}/check", body);     check("Rules check runs", s == 200, s)
+s, j = call("POST", f"/api/case/{cid}/submit", {**body, "role": "manager"}); check("Manager can't submit (two people)", s == 403, s)
 s, j = call("POST", f"/api/case/{cid}/submit", body);    check("Leasing agent submits statement", s == 200, f"{s} {j.get('error')}")
 s, j = call("POST", f"/api/case/{cid}/approve", {"role": "agent"}); check("Agent can't approve", s == 403, s)
 s, j = call("POST", f"/api/case/{cid}/approve", {"role": "manager"}); check("Community manager approves", s == 200, f"{s} {j.get('error')}")
 s, d = call("GET", f"/api/case/{cid}")
 check("Resident refund is issued", (d.get("payout") or {}).get("status") in ("REFUNDED", "REFUND_PENDING"), d.get("payout"))
+s, j = call("POST", f"/api/inspection/{rid_out}/finding", {"party": "pm", "room": 1, "media": media, "baseline": "not_visible", "description": "late", "cost": 5})
+check("No new findings after approval", s == 409, s)
+s, j = call("POST", f"/api/case/{cid}/question", {"note": "Why the wall charge?", "line": "Living room"})
+check("Resident questions a charge", s == 200, f"{s} {j.get('error')}")
 s, j = call("POST", f"/api/case/{cid}/owner-payout", {"role": "manager"})
-check("Owner payout held while dispute is open", s == 409, f"{s} {j.get('error')}")
+check("Owner payout held while the question is open", s == 409, f"{s} {j.get('error')}")
 
 s, pay = call("GET", "/api/payments")
 row = next((x for x in pay.get("cases", []) if x["id"] == cid), {})
 check("Payments page shows refund + hold", row.get("dispute") and row.get("refund_status"), row)
+s, j = call("POST", f"/api/case/{cid}/resolve", {"role": "manager", "answer": "The move-in photos show the wall was undamaged"})
+check("Manager answers the question", s == 200, f"{s} {j.get('error')}")
+
+# ---------------------------------------------------------------- late statement: full refund
+s, d = call("GET", "/api/case/D90005")
+s, j = call("POST", "/api/case/D90005/submit", {"role": "agent", "lines": [{"item": "Cleaning", "category": "cleaning", "amount": 100, "evidence_ids": []}], "message": d["message"]})
+check("Late statement can't take deductions", s in (400, 422), s)
+s, j = call("POST", "/api/case/D90005/submit", {"role": "agent", "lines": [], "message": d["message"]})
+check("Late full refund submitted", s == 200, f"{s} {j.get('error')}")
+s, j = call("POST", "/api/case/D90005/approve", {"role": "manager"})
+check("Late full refund approved and sent", s == 200 and j.get("refund") == d["deposit"], f"{s} {j.get('error')} {j.get('refund')}")
 s, ll = call("GET", "/api/leaselock");                   check("LeaseLock dashboard loads", s == 200 and ll, s)
 
 # ---------------------------------------------------------------- security basics

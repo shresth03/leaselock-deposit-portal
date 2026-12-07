@@ -19,6 +19,7 @@ CAP_OVERRIDE = {"AK": 2, "AR": 2, "CA": 1, "CT": 2, "DE": 1, "KS": 1, "ME": 2, "
 DAYS_OVERRIDE = {"AZ": 14, "FL": 30, "IL": 30, "LA": 30, "MT": 30, "TN": None, "WV": 45, "ME": 30}
 DAYS_NO_DEDUCTIONS = {"FL": 15, "MT": 10}           # shorter clock when nothing is withheld
 BUSINESS_DAYS = {"AZ"}
+LATER_OF_FORWARDING = {"CT": 15}                    # deadline is the later of the normal clock and N days after forwarding
 CLOCK_START = {"TX": "forwarding_address", "IA": "forwarding_address", "RI": "forwarding_address",
                "AZ": "tenant_demand", "OK": "tenant_demand", "SC": "tenant_demand"}
 PHOTOS_REQUIRED = {"CA"}                            # AB 2801: photos for repair/cleaning deductions
@@ -150,6 +151,11 @@ def refund_due_date(state: str, move_out: date, forwarding_address: date | None 
         start, label = max(move_out, tenant_demand), "written demand"
     due = _add_days(start, days, r.business_days)
     unit = "business days" if r.business_days else "days"
+    alt = LATER_OF_FORWARDING.get(state)
+    if alt and forwarding_address is not None:      # e.g. CT: 21 days after move-out or 15 after forwarding, whichever later
+        due2 = forwarding_address + timedelta(days=alt)
+        if due2 > due:
+            return due2, f"{state}: {alt} days after forwarding address (later than {days} after move-out) -> due {due2.isoformat()} ({r.statute})"
     return due, f"{state}: {days} {unit} after {label} -> due {due.isoformat()} ({r.statute})"
 
 
@@ -182,7 +188,11 @@ def validate_statement(state: str, deposit: float, deductions: list[dict], move_
         warnings.append(f"Deductions exceed deposit by ${balance_owed:,.2f}: refund $0, bill the balance separately")
     due, why = refund_due_date(state, move_out, forwarding_address, tenant_demand, has_deductions=total > 0)
     if due is not None and today > due:
-        blocks.append(f"Deadline passed ({why}); exposure up to {r.penalty_multiplier:g}x. Escalate to legal before sending")
+        if total > 0:                                   # late: the right to withhold is at risk; only a full refund goes out
+            blocks.append(f"Deadline passed ({why}); deductions can no longer be taken. Refund the full deposit now "
+                          f"(exposure up to {r.penalty_multiplier:g}x the amount withheld)")
+        else:
+            warnings.append(f"Late: deadline passed ({why}). Sending the full deposit now limits the penalty")
     elif due is not None and (due - today).days <= 3:
         warnings.append(f"Due in {(due - today).days} day(s): {why}")
     return {"ok": not blocks, "blocks": blocks, "warnings": warnings, "deduction_total": total,

@@ -19,7 +19,7 @@ OUT = Path(__file__).resolve().parent / "data"
 rng = random.Random(SEED)
 
 STATES = {"TX": 0.24, "CA": 0.18, "FL": 0.12, "NY": 0.10, "GA": 0.08, "IL": 0.07, "WA": 0.07, "MA": 0.05, "AZ": 0.05, "CO": 0.04}
-OWNERS = ["Greystar Demo LLC", "Lone Star Living LP", "Bayview Homes LLC", "Peachtree Residential", "Summit Apartments LP"]
+OWNERS = ["Grey Oak Holdings LLC", "Lone Star Living LP", "Bayview Homes LLC", "Peachtree Residential", "Summit Apartments LP"]
 SLOW_PM = "P07"      # one property manager sits on approvals: the bottleneck Celonis should find
 
 
@@ -161,6 +161,18 @@ def main():
     dup = rng.choice([b for b in bank if b["description"].startswith("REFUND ")])
     bank.append({**dup, "bank_txn_id": f"B{len(bank)+1:06d}"})          # duplicate refund paid
     bank.append({"bank_txn_id": f"B{len(bank)+1:06d}", "account": props[0]["escrow_account"], "date": "2026-11-14", "description": "DEP UNKNOWN WIRE", "amount": 850.0})
+
+    # ---- nothing after "today": a lease whose move-out process isn't finished yet is still in progress ----
+    late = {d["case_id"] for d in deposits if d["status"] == "CLOSED"
+            and any(e["case_id"] == d["case_id"] and e["timestamp"][:10] > TODAY.isoformat() for e in events)}
+    for d in deposits:
+        if d["case_id"] in late:
+            keep_move_out = d["move_out"] if d["move_out"] <= TODAY.isoformat() else ""
+            d.update(status="HELD", move_out=keep_move_out, forwarding_address="", deduction_total="", refund_amount="",
+                     refund_due="", refund_sent="", days_margin="", deadline_breached="", approval_skipped="")
+    events[:] = [e for e in events if not (e["case_id"] in late and e["timestamp"][:10] > TODAY.isoformat())]
+    ledger[:] = [l for l in ledger if not (l["case_id"] in late and l["type"] != "DEPOSIT_IN")]        # money still in escrow
+    bank[:] = [b for b in bank if not (b["description"].split(" ")[-1] in late and not b["description"].startswith("DEP "))]
 
     def write(name, rows):
         keys = list(dict.fromkeys(k for r in rows for k in r))

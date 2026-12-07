@@ -188,7 +188,7 @@ def verify(case: dict, draft: dict) -> dict:
     """Checks the AI draft. Every failure is a line the UI shows; nothing is silently fixed."""
     blocks, warnings = [], []
     ev = {e["id"]: e for e in case["evidence"]}
-    clean = []
+    clean, used = [], {}
     for i, d in enumerate(draft.get("deductions", []), 1):
         item = str(d.get("item", "?"))
         amt = d.get("amount")
@@ -198,12 +198,17 @@ def verify(case: dict, draft: dict) -> dict:
         unknown = [x for x in d.get("evidence_ids", []) if x not in ev]
         if unknown:
             blocks.append(f"Line {i} ({item}): cites evidence that does not exist: {', '.join(unknown)}")
-        linked = [ev[x] for x in d.get("evidence_ids", []) if x in ev]
-        priced = [e["amount"] for e in linked if "amount" in e]
-        if priced and amt > sum(priced) + 0.005:
-            blocks.append(f"Line {i} ({item}): ${amt:,.2f} is more than the linked invoice/ledger total ${sum(priced):,.2f}")
-        if not priced and d["category"] != "other":
-            warnings.append(f"Line {i} ({item}): no invoice; ${amt:,.2f} is an AI estimate the manager must confirm")
+        linked = [ev[x] for x in dict.fromkeys(d.get("evidence_ids", [])) if x in ev]
+        priced = [e for e in linked if "amount" in e]
+        cap = sum(e["amount"] for e in priced)
+        if priced and amt > cap + 0.005:
+            blocks.append(f"Line {i} ({item}): ${amt:,.2f} is more than the linked invoice/ledger total ${cap:,.2f}")
+        for e in priced:                                 # one invoice can't pay for more than its total across lines
+            used[e["id"]] = used.get(e["id"], 0) + amt * (e["amount"] / cap if cap else 0)
+        if not linked and amt > 0:
+            blocks.append(f"Line {i} ({item}): no evidence; every charge needs a photo, invoice or ledger entry")
+        elif not priced and amt > 0:
+            warnings.append(f"Line {i} ({item}): no invoice; ${amt:,.2f} is an estimate the manager must confirm")
         if d.get("pre_existing") and case["state"] not in rules.NO_PREEXISTING:
             blocks.append(f"Line {i} ({item}): marked pre-existing (on the move-in report); policy never charges it")
         if d["category"] == "unpaid_rent" and not any(e["type"] == "rent_ledger" for e in linked):
@@ -214,8 +219,11 @@ def verify(case: dict, draft: dict) -> dict:
                       "invoice": any(e["type"] in ("invoice", "rent_ledger") for e in linked),
                       "pre_existing": bool(d.get("pre_existing")),
                       "evidence_ids": d.get("evidence_ids", []), "reasoning": d.get("reasoning", "")})
+    for eid, total in used.items():
+        if total > ev[eid]["amount"] + 0.005:
+            blocks.append(f"{eid} (${ev[eid]['amount']:,.2f}) is charged ${total:,.2f} across lines; an invoice can only be charged once")
     msg = draft.get("resident_message", "")
-    if re.search(r"\$|\d", msg):
+    if re.search(r"\$|\bUSD\b|\bdollars?\b|\b\d[\d,]*\.\d\d\b|\b\d{1,3}(,\d{3})+\b|\b\d{3,}\b", msg, re.I):
         blocks.append("Resident message contains numbers; amounts must come only from the computed statement")
     if not msg.strip():
         blocks.append("Resident message is empty")

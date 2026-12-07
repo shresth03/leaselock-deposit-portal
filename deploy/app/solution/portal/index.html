@@ -23,7 +23,7 @@ h2{font-size:20px;margin:0;letter-spacing:-.01em}
 .top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
 .top-in{max-width:1360px;margin:0 auto;display:flex;align-items:center;gap:28px;padding:12px 28px}
 .prop{border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:600;background:#fff;display:flex;gap:10px;align-items:center}
-.prop:after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px)}
+
 .nav{display:flex;gap:6px}
 .nav a{color:var(--ink);font-weight:500;padding:9px 14px;border-radius:10px;display:flex;gap:8px;align-items:center;white-space:nowrap}
 .prop,.nav span{white-space:nowrap}
@@ -224,7 +224,11 @@ const CAT = {damage: ["Damage", "c-red"], cleaning: ["Cleaning", "c-amber"], unp
 const STAGE = {
   DRAFT: ["Draft", "c-amber"], NEEDS_FIX: ["Needs a fix", "c-red"], SENT_BACK: ["Sent back", "c-red"], OVERDUE: ["Deadline passed", "c-red"],
   SUBMITTED: ["With community manager", "c-blue"], APPROVED: ["Approved · refund to send", "c-blue"], REFUND_SENT: ["Refund sent", "c-green"],
-  SETTLED: ["Settled", "c-green"], ESCALATED: ["With legal", "c-grey"]};
+  SETTLED: ["Settled", "c-green"], ESCALATED: ["With legal · full refund due", "c-red"]};
+const stageChip = c => c.stage === "REFUND_SENT" && c.balance_owed > 0 ? ["Statement sent · balance due", "c-amber"]
+  : c.stage === "REFUND_SENT" && !(c.refund > 0) ? ["Statement sent", "c-green"] : STAGE[c.stage];
+const isoNice = t => String(t || "").replace(/\d{4}-\d{2}-\d{2}/g, d => fdate(d, true));
+const clockText = (days, clock) => `${days} days of ${clock === "forwarding_address" ? "receiving your forwarding address" : clock === "tenant_demand" ? "your written request" : "move-out"}`;
 const refundChip = (refund, dep, owed) => owed > 0 ? ["No refund", "c-red"] : refund >= dep ? ["Full refund", "c-green"] : refund <= 0 ? ["No refund", "c-red"] : ["Partial refund", "c-amber"];
 const chip = ([t, c]) => `<span class="chip ${c}">${esc(t)}</span>`;
 const CLOCK = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
@@ -319,18 +323,18 @@ async function pageLeaseLock() {
   <h1>Operations</h1><div class="muted">Every property and state on the platform. Sample portfolio: ${d.properties} properties, ${d.states.length} states.</div>
   <div class="kpis">
     <div class="card kpi"><div class="n num">${money(d.held_total).replace(".00", "")}</div><div class="l">Deposits held in escrow · ${d.held_count} leases</div></div>
-    <div class="card kpi ${d.breached ? "warn" : ""}"><div class="n">${d.on_time_pct}%</div><div class="l">Statements on time · ${d.breached} missed of ${d.closed}</div></div>
+    <div class="card kpi ${d.breached ? "warn" : ""}"><div class="n">${d.on_time_pct}%</div><div class="l">Statements on time · ${d.breached} missed of ${d.closed} closed</div></div>
     <div class="card kpi"><div class="n ${ac.critical ? "red" : ""}">${ac.critical + ac.high}</div><div class="l">Alerts open · ${ac.critical} critical, ${ac.high} high</div></div>
     <div class="card kpi"><div class="n">${mi.zero} of ${decided}</div><div class="l">Move-ins choosing zero deposit${mi.undecided ? ` · ${mi.undecided} undecided` : ""}</div></div>
   </div>
   <div class="two">
     <div><div class="sec"><h2>Needs attention</h2><span class="muted small">Same alerts the n8n flow sends each morning</span></div>
-      <div class="card">${d.alerts.length ? d.alerts.map(a => `<div class="alert"><span class="sev" style="background:${SEVC[a.severity]};margin-top:7px"></span><div><div class="t">${esc(a.title)}</div><div class="a">${esc(a.action)}</div></div></div>`).join("") : '<div class="empty">All clear</div>'}</div></div>
+      <div class="card">${d.alerts.length ? d.alerts.map(a => `<div class="alert"><span class="sev" style="background:${SEVC[a.severity]};margin-top:7px"></span><div><div class="t">${esc(isoNice(a.title).replace(/\((-?)(\d+\.\d\d)\)/, (m, s, n) => "(" + money(+n, !!s) + ")").replace(/day\(s\)/g, "days"))}</div><div class="a">${esc(a.action)}</div></div></div>`).join("") : '<div class="empty">All clear</div>'}</div></div>
     <div style="display:flex;flex-direction:column;gap:22px">
       <div><div class="sec"><h2>Money movement</h2></div><div class="card"><table><tbody>
         <tr><td>Refunds sent to residents</td><td class="r num"><b>${money(d.refunds.amount)}</b><div class="sub">${d.refunds.count} refund(s)</div></td></tr>
         <tr><td>Deductions paid to owners</td><td class="r num"><b>${money(d.refunds.owner_paid)}</b></td></tr>
-        <tr><td>Bank vs ledger</td><td class="r num" style="color:${d.bank_gap ? "var(--red)" : "inherit"}"><b>${money(-d.bank_gap, d.bank_gap < 0)}</b><div class="sub">${d.bank.length} item(s) to resolve · bank is short</div></td></tr>
+        <tr><td>Bank vs ledger</td><td class="r num" style="color:${d.bank_gap ? "var(--red)" : "inherit"}"><b>${money(-d.bank_gap, d.bank_gap < 0)}</b><div class="sub">${d.bank.length} item${d.bank.length === 1 ? "" : "s"} to resolve${d.bank_gap < 0 ? " · bank is short" : d.bank_gap > 0 ? " · bank has extra" : ""}</div></td></tr>
         <tr><td>Zero-deposit fees</td><td class="r num"><b>${money(mi.zero_monthly)}</b><div class="sub">per month, sample prices</div></td></tr>
         <tr><td>Payments</td><td class="r small muted">${esc(d.gateway)}</td></tr></tbody></table></div></div>
       <div><div class="sec"><h2>Law watch</h2><span class="muted small">Weekly check of official deposit-law pages</span></div><div class="card"><table><tbody>
@@ -382,7 +386,7 @@ function moveInJourney(m) {
     [ins, "Move-in inspection", paid ? inspSub(x) + (x && !x.locked_at ? " · photograph each room on move-in day" : "") : "Opens once your deposit is done",
       paid ? `<a class="go" href="#/resident-insp/${m.id}-move_in">${x && x.locked_at ? "View" : "Start"} ›</a>` : ""],
     ["later", "Move-out inspection", "When you move out, you and the manager photograph each room again"],
-    ["later", m.choice === "zero" ? "Move-out statement" : "Statement and refund", `${esc(m.state_name)} law: within ${m.return_days} days of move-out`]]);
+    ["later", m.choice === "zero" ? "Move-out statement" : "Statement and refund", `${esc(m.state_name)} law: within ${clockText(m.return_days, m.clock_start)}`]]);
 }
 function moveOutJourney(c) {
   const i = c.inspections || {}, mi = i.move_in, mo = i.move_out;
@@ -400,12 +404,12 @@ function moveOutJourney(c) {
 function addJourney(html) { const b = document.querySelector(".phone .body"); if (b) b.insertAdjacentHTML("beforeend", `<div style="margin-top:18px">${html}</div>`); }
 function inspCta(m) {
   const x = m.inspection;
-  if (!m.keys_ready) return `<div class="card pad" style="margin-top:16px;opacity:.75"><div class="step" style="margin:0 0 4px">Step 3 of 3 · Move-in inspection</div>
+  if (!m.keys_ready) return `<div class="card pad" style="margin-top:16px;opacity:.75"><div class="step" style="margin:0 0 4px">Step 3 of 5 · Move-in inspection</div>
     <div class="small muted">Opens when your bank transfer clears. Then you'll photograph each room on move-in day.</div></div>`;
-  if (x && x.locked_at) return `<div class="card pad" style="margin-top:16px"><div class="step" style="margin:0 0 4px">Step 3 of 3 · Move-in inspection</div>
+  if (x && x.locked_at) return `<div class="card pad" style="margin-top:16px"><div class="step" style="margin:0 0 4px">Step 3 of 5 · Move-in inspection</div>
     <b>Done: signed by you and the manager</b><div class="small muted">Anything in these photos can't be charged when you move out.</div>
     <a class="btn big" style="margin-top:10px;display:block;text-align:center" href="#/resident-insp/${m.id}-move_in">View your move-in photos</a></div>`;
-  return `<div class="card pad" style="margin-top:16px;border:2px solid var(--green)"><div class="step" style="margin:0 0 4px;color:var(--green)">Step 3 of 3 · Move-in inspection</div>
+  return `<div class="card pad" style="margin-top:16px;border:2px solid var(--green)"><div class="step" style="margin:0 0 4px;color:var(--green)">Step 3 of 5 · Move-in inspection</div>
     <b style="font-size:18px">Photograph every room on move-in day</b>
     <div class="small muted" style="margin:4px 0 10px">You and the property manager each take photos of all ${x ? x.rooms : 6} rooms and sign. It protects your deposit: anything already damaged can't be charged later.</div>
     ${x && x.covered.tenant ? `<div class="prog" style="margin-bottom:6px"><i style="width:${100 * x.covered.tenant / x.rooms}%"></i></div><div class="small muted" style="margin-bottom:10px">${x.covered.tenant} of ${x.rooms} rooms done</div>` : ""}
@@ -460,7 +464,7 @@ async function pageTenantInsp(rid) {
   if (r.blocked) {
     document.getElementById("app").innerHTML = `<div class="small muted" style="text-align:center;margin-bottom:14px">${esc(r.resident)}'s phone</div>
       <div class="phone"><div class="ph-top"><a href="#/move-in/${r.lease}" style="color:var(--ink)">‹</a> Move-in inspection</div>
-      <div class="body"><div class="step">Step 3 of 3 · Move-in inspection</div><h2 style="font-size:24px;margin:2px 0 10px">Not open yet</h2>
+      <div class="body"><div class="step">Step 3 of 5 · Move-in inspection</div><h2 style="font-size:24px;margin:2px 0 10px">Not open yet</h2>
       <div class="banner grey" style="margin:0 0 14px">${CLOCK}<div>${esc(r.blocked)}</div></div>
       <a class="btn pri big" style="display:block;text-align:center" href="#/move-in/${r.lease}">Go to the deposit step</a></div></div>`;
     return;
@@ -472,7 +476,8 @@ async function pageTenantInsp(rid) {
     <div class="room"><h3>${esc(f.description)}<b class="num">${f.chargeable ? money(f.cost) : "Not charged"}</b></h3>
       <div class="small muted" style="margin:4px 0 8px">${esc(f.room)} · ${f.baseline === "visible" ? "Already visible at move-in, so it can't be charged" : "Not visible in the move-in photos"}</div>
       <div class="ins-grid">${f.media.map(id => { const it = r.rooms[f.room_idx].items.find(i => i.id === id); return it ? thumb(rid, it) : ""; }).join("")}</div>
-      ${f.tenant.response ? `<div class="banner grey" style="margin:10px 0 0">${f.tenant.response === "agree" ? "You agreed with this." : "You disputed this: " + esc(f.tenant.note)}</div>`
+      ${f.tenant.response ? `<div class="banner grey" style="margin:10px 0 0;display:block">${f.tenant.response === "agree" ? "You agreed with this." : "You disputed this: " + esc(f.tenant.note)}
+          ${f.decision ? `<div style="margin-top:6px"><b>Manager's answer: ${f.decision.outcome === "waived" ? "waived, not charged" : "charge stays"}</b> · ${esc(f.decision.note)}</div>` : f.tenant.response === "dispute" ? `<div class="small muted" style="margin-top:4px">Waiting for the manager's answer. The statement can't go out until they decide.</div>` : ""}</div>`
         : f.chargeable ? `<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" onclick="inspResp('${rid}','${f.id}','agree')">Agree</button>
           <button class="btn" style="border-color:var(--red);color:var(--red)" onclick="S.disp='${f.id}';route()">Dispute</button></div>
           ${S.disp === f.id ? `<textarea class="f" id="d-note" style="margin-top:8px" placeholder="Why do you disagree? Point to your own photos."></textarea>
@@ -483,7 +488,7 @@ async function pageTenantInsp(rid) {
     <div class="body">
       ${r.locked_at ? `<div class="banner grey" style="margin:0 0 14px;background:var(--green-soft);color:#21463A">✓<div>Signed by you and the property manager on ${fdate(r.locked_at, true)}. The report is locked, so neither side can change it.</div></div>`
         : r.signed.tenant ? `<div class="banner grey" style="margin:0 0 14px">${CLOCK}<div>You signed on ${fdate(r.signed.tenant)}. Waiting for the property manager to sign.</div></div>`
-        : `${r.lease.startsWith("M") ? `<div class="step">Step 3 of 3 · Move-in inspection</div>` : ""}<h2 style="font-size:24px;line-height:1.2;margin:2px 0 8px">Photograph every room</h2>
+        : `${r.lease.startsWith("M") ? `<div class="step">Step 3 of 5 · Move-in inspection</div>` : ""}<h2 style="font-size:24px;line-height:1.2;margin:2px 0 8px">Photograph every room</h2>
            <div class="muted small" style="margin-bottom:12px">${r.phase === "move_in" ? "These photos protect you at move-out: anything visible now can't be charged later." : "Show how you left each room. Your photos sit next to the manager's, so both sides are on record."} Each room needs 2 photos or 1 video.</div>
            <div class="prog" style="margin-bottom:6px"><i style="width:${100 * done / cov.length}%"></i></div><div class="small muted" style="margin-bottom:14px">${done} of ${cov.length} rooms done</div>`}
       <div class="card">${r.rooms.map((room, i) => {
@@ -541,7 +546,7 @@ async function pageInspection(rid) {
     <div class="card pad" style="margin:16px 0 22px;display:flex;gap:28px;flex-wrap:wrap;align-items:center">
       <div><div class="small muted">Property manager</div><b>${r.signed.pm ? "Signed " + fdate(r.signed.pm) : `${cov.filter(c => c.done).length} of ${cov.length} rooms`}</b></div>
       <div><div class="small muted">Resident</div><b>${r.signed.tenant ? "Signed " + fdate(r.signed.tenant) : `${r.coverage.tenant.filter(c => c.done).length} of ${cov.length} rooms`}</b></div>
-      <div class="small muted" style="flex:1;min-width:240px">Each file keeps its upload time and a SHA-256 fingerprint. Location data is removed from photos. Hover a photo to see them.</div>
+      <div class="small muted" style="flex:1;min-width:240px">Each file keeps its upload time and a SHA-256 fingerprint. Location data is removed from JPEG and PNG photos. Hover a photo to see them.</div>
       ${open ? `<button class="btn pri" ${cov.every(c => c.done) ? "" : "disabled"} onclick="inspSign('${rid}')">Sign as property manager</button>` : ""}</div>
     <div class="card">${r.rooms.map((room, i) => {
       const pm = mine(room, "pm"), tn = mine(room, "tenant"), bl = base ? base.rooms[i].items : [];
@@ -557,14 +562,23 @@ async function pageInspection(rid) {
             ${room.notes.tenant ? `<div class="small" style="margin-top:6px">Resident's note: ${esc(room.notes.tenant)}</div>` : ""}</div>
         </div>
         ${fs.map(f => `<div class="banner grey" style="margin:12px 0 0;display:block"><b>${esc(f.description)}</b> · ${f.chargeable ? money(f.cost) : "not charged (visible at move-in)"}
-          ${f.tenant.response === "dispute" ? `<div style="color:var(--red);margin-top:4px">Resident disputes: "${esc(f.tenant.note)}"</div>` : f.tenant.response === "agree" ? `<div class="small muted">Resident agreed</div>` : `<div class="small muted">Waiting for the resident's response</div>`}</div>`).join("")}
+          ${f.tenant.response === "dispute" ? `<div style="color:var(--red);margin-top:4px">Resident disputes: "${esc(f.tenant.note)}"</div>
+            ${f.decision ? `<div class="small" style="margin-top:4px"><b>${f.decision.outcome === "waived" ? "Waived" : "Upheld"}</b>: ${esc(f.decision.note)}</div>`
+              : `<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><input class="f" id="dec-${f.id}" style="flex:1;min-width:200px" placeholder="Your answer to the resident" aria-label="Answer to the resident">
+                 <button class="btn" onclick="inspDecide('${rid}','${f.id}','upheld')">Uphold charge</button><button class="btn" onclick="inspDecide('${rid}','${f.id}','waived')">Waive it</button></div>`}`
+            : f.tenant.response === "agree" ? `<div class="small muted">Resident agreed</div>` : `<div class="small muted">Waiting for the resident's response</div>`}</div>`).join("")}
         ${mo ? (S.fRoom === i ? fForm(i) : `<button class="btn" style="margin-top:12px" onclick="S.fRoom=${i};S.fpick=[];route()">+ Record damage</button>`) : ""}
       </div>`; }).join("")}</div>`;
+}
+async function inspDecide(rid, fid, outcome) {
+  const note = (document.getElementById("dec-" + fid) || {}).value || "";
+  if (!note.trim()) return toast("Write a short answer to the resident", true);
+  if (await run(() => api(`/api/inspection/${rid}/decide`, {party: "pm", finding: fid, outcome, note}), outcome === "waived" ? "Waived: removed from the statement" : "Upheld: the charge stays")) route();
 }
 async function inspFinding(rid, room) {
   const body = {party: "pm", room, media: S.fpick || [], description: document.getElementById("f-desc").value,
     baseline: (document.querySelector("input[name=f-base]:checked") || {}).value, cost: document.getElementById("f-cost").value || 0};
-  if (await run(() => api(`/api/inspection/${rid}/finding`, body), "Finding recorded and added to the move-out case")) { S.fRoom = null; S.fpick = []; route(); }
+  if (await run(() => api(`/api/inspection/${rid}/finding`, body), "Finding recorded and added to the statement")) { S.fRoom = null; S.fpick = []; route(); }
 }
 
 // ---------- payments (every money movement)
@@ -574,16 +588,17 @@ function refundCell(x) {
   if (x.refund_status === "NO_REFUND_DUE") return [chip(["No refund due", "c-grey"]), `<span class="sub">Resident owes ${money(x.balance_owed)}</span>`];
   if (x.refund_status === "FAILED") return [chip(["Failed", "c-red"]), `<button class="btn small" onclick="act('${x.id}','refund',{},'Refund sent')">Retry</button>`];
   if (x.approved_at) return [chip(["Ready to send", "c-blue"]), `<button class="btn pri small" onclick="act('${x.id}','refund',{},'Refund sent')">Send ${money(x.refund)}</button>`];
-  if (x.stage === "ESCALATED") return [chip(["With legal", "c-red"]), `<a class="small" href="#/case/${x.id}">Open case</a>`];
-  return [chip(["Waiting for approval", "c-grey"]), `<a class="small" href="#/${x.stage === "SUBMITTED" ? "approvals/" : "case/"}${x.id}">${x.stage === "SUBMITTED" ? "Approve" : "Finish statement"}</a>`];
+  if (["OVERDUE", "ESCALATED"].includes(x.stage)) return [chip(["Deadline passed", "c-red"]), `<a class="small" href="#/case/${x.id}">Send the full refund</a>`];
+  if (x.stage === "SUBMITTED") return [chip(["Waiting for approval", "c-blue"]), `<a class="small" href="#/approvals/${x.id}">Approve</a>`];
+  return [chip(["Statement not finished", "c-grey"]), `<a class="small" href="#/case/${x.id}">Finish statement</a>`];
 }
 function ownerCell(x) {
   const o = x.owner || {};
   if (o.paid) return [chip(["Paid", "c-green"]), `<span class="sub">${esc(o.paid.id)}</span>`];
-  if (x.dispute) return [chip(["On hold: disputed", "c-red"]), `<a class="small" href="#/case/${x.id}">Resolve</a>`];
+  if (x.dispute) return [chip(["On hold: resident question", "c-red"]), `<a class="small" href="#/approvals/${x.id}">Answer it</a>`];
   if (o.eligible) return [chip(["Ready to pay", "c-blue"]), S.role === "manager" ? `<button class="btn pri small" onclick="act('${x.id}','owner-payout',{},'Deductions paid to the owner')">Pay ${money(o.amount)}</button>` : `<span class="sub">Community manager pays</span>`];
   if (o.release_on) return [chip(["Dispute window", "c-amber"]), `<span class="sub">Releases ${fdate(o.release_on)}</span> <button class="btn ghost small" onclick="demoDate('${o.release_on}')">Demo: jump there</button>`];
-  return [chip(["Not yet", "c-grey"]), `<span class="sub">${esc(o.reason || "")}</span>`];
+  return [chip(["Not yet", "c-grey"]), `<span class="sub">${esc(isoNice(o.reason))}</span>`];
 }
 async function pagePayments() {
   const h0 = here(), d = await run(() => api("/api/payments"));
@@ -591,12 +606,12 @@ async function pagePayments() {
   const t = d.totals;
   document.getElementById("app").innerHTML = `<h1>Payments</h1>
     <div class="muted" style="margin-bottom:6px">Every deposit coming in and every refund and owner payout going out. ${esc(d.gateway)}: test mode, no real money moves.</div>
-    ${d.as_of !== S.dash.today ? `<div class="small" style="color:var(--amber);margin-bottom:6px">Demo date: ${fdate(d.as_of, true)} <button class="btn ghost small" onclick="demoDate(null)">back to today</button></div>` : ""}
+    ${S.dash.demo_date ? `<div class="small" style="color:var(--amber);margin-bottom:6px">Demo date: ${fdate(d.as_of, true)} <button class="btn ghost small" onclick="demoDate(null)">back to today</button></div>` : ""}
     <div class="kpis">
       <div class="card kpi"><div class="n num">${money(t.collected).replace(".00", "")}</div><div class="l">Deposits received${t.clearing ? ` · ${money(t.clearing).replace(".00", "")} clearing` : ""}</div></div>
       <div class="card kpi"><div class="n num">${money(t.refunded).replace(".00", "")}</div><div class="l">Refunds sent to residents</div></div>
       <div class="card kpi"><div class="n num">${money(t.owner_paid).replace(".00", "")}</div><div class="l">Deductions paid to owners</div></div>
-      <div class="card kpi ${t.on_hold ? "warn" : ""}"><div class="n num">${money(t.on_hold).replace(".00", "")}</div><div class="l">On hold for resident disputes</div></div></div>
+      <div class="card kpi ${t.on_hold ? "warn" : ""}"><div class="n num">${money(t.on_hold).replace(".00", "")}</div><div class="l">Owner payouts on hold for resident questions</div></div></div>
 
     <div class="sec" style="margin-top:30px"><h2>Money in: move-in deposits</h2><span class="muted small">Residents pay on their phone. Keys go out once it's received.</span></div>
     <div class="card"><table><thead><tr><th>Resident</th><th>Move-in</th><th class="r">Deposit</th><th>Method</th><th>Status</th><th>Reference</th><th></th></tr></thead><tbody>
@@ -622,18 +637,18 @@ async function pagePayments() {
 function moveOutTable(cases) {
   const action = c => {
     if (["DRAFT", "NEEDS_FIX", "SENT_BACK"].includes(c.stage)) return `<a class="btn pri" href="#/case/${c.id}">Finish statement</a>`;
-    if (c.stage === "OVERDUE") return `<a class="btn danger" href="#/case/${c.id}">Send to legal</a>`;
+    if (["OVERDUE", "ESCALATED"].includes(c.stage)) return `<a class="btn danger" href="#/case/${c.id}">Send full refund</a>`;
     if (c.stage === "SUBMITTED" || c.stage === "APPROVED") return `<a class="btn" href="#/approvals/${c.id}">Review</a>`;
     return `<a class="btn" href="#/case/${c.id}">View</a>`;
   };
   return `<div class="card"><table><thead><tr><th>Resident</th><th>Unit</th><th>Property</th><th>Moved out</th><th>Statement due</th><th>Stage</th><th class="r"></th></tr></thead><tbody>` +
     cases.map(c => {
-      const done = ["REFUND_SENT", "SETTLED", "ESCALATED", "APPROVED"].includes(c.stage);
+      const done = ["REFUND_SENT", "SETTLED", "APPROVED"].includes(c.stage);
       const urgent = c.days_left != null && c.days_left <= 3 && !done;
       return `<tr class="click" onclick="if(event.target.tagName!=='A')location.hash='#/case/${c.id}'">
       <td><b>${esc(c.resident)}</b></td><td>${esc(c.unit)}</td><td>${esc(c.property)}<div class="sub">${esc(c.city)}</div></td><td>${fdate(c.move_out)}</td>
       <td>${c.due ? fdate(c.due) : "—"}<div class="sub" style="${urgent ? "color:var(--red);font-weight:600" : ""}">${done ? "Statement sent" : left(c.days_left)}</div></td>
-      <td>${chip(STAGE[c.stage])}</td><td class="r">${action(c)}</td></tr>`;
+      <td>${chip(stageChip(c))}</td><td class="r">${action(c)}</td></tr>`;
     }).join("") + `</tbody></table></div>`;
 }
 function pageDashboard() {
@@ -654,10 +669,9 @@ function pageDashboard() {
   ${moveOutTable(d.cases)}
   <div class="sec" style="margin-top:34px"><h2>Money held</h2><span class="muted small">Owner-titled escrow accounts, reconciled daily against the bank.</span></div>
   <div class="card"><table><tbody>
-    <tr><td>Bank items to check<div class="sub">From the daily reconciliation: deposits missing in the bank, a duplicate refund, short amounts, one unknown wire</div></td><td class="r num"><b>${d.bank_exceptions}</b></td></tr>
-    <tr><td>Deposits held in escrow</td><td class="r num"><b>${money(d.held)}</b></td></tr>
-    <tr><td>Bank reconciliation<div class="sub">${d.bank_exceptions} item(s) don't match the ledger; the alerts flow sends them to the team each morning</div></td>
-        <td class="r num" style="color:${d.bank_gap ? "var(--red)" : "inherit"}"><b>${money(d.bank_gap)}</b></td></tr>
+    <tr><td>Deposits held in escrow<div class="sub">Whole sample portfolio, every property (see the LeaseLock view)</div></td><td class="r num"><b>${money(d.held)}</b></td></tr>
+    <tr><td>Bank vs ledger<div class="sub">${d.bank_exceptions} item${d.bank_exceptions === 1 ? "" : "s"} from the daily reconciliation don't match; the alerts flow sends them to the team each morning</div></td>
+        <td class="r num" style="color:${d.bank_gap ? "var(--red)" : "inherit"}"><b>${money(-d.bank_gap, d.bank_gap < 0)}</b><div class="sub">${d.bank_gap < 0 ? "bank is short" : d.bank_gap > 0 ? "bank has extra" : ""}</div></td></tr>
   </tbody></table></div>`;
 }
 function pageMoveOuts() {
@@ -698,34 +712,34 @@ async function pageMoveIn(id) {
   const fee = money(m.zero_fee).replace(".00", ""), dep = money(m.deposit), yr = m.lease_months;
   if (["WAITING", "RETURNED"].includes(m.status) && m.choice !== "deposit") {
     const pick = S.pick && S.pick[id];
-    app.innerHTML = phone(m, "", `<div class="step">Step 1 of 3 · Deposit</div>
+    app.innerHTML = phone(m, "", `<div class="step">Step 1 of 5 · Choose</div>
       <h2 style="font-size:28px;line-height:1.2;margin-bottom:8px">How would you like to cover your deposit?</h2>
       <div class="muted" style="margin-bottom:18px">Either option is fine. Your choice doesn't affect your approval.</div>
-      <div class="opt ${pick === "zero" ? "on" : ""}" onclick="miPick('${id}','zero')"><div class="box"></div><div style="flex:1">
+      <div class="opt ${pick === "zero" ? "on" : ""}" role="radio" tabindex="0" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}" aria-checked="${pick === "zero"}" onclick="miPick('${id}','zero')"><div class="radio"></div><div style="flex:1">
         <div style="display:flex;justify-content:space-between;gap:10px"><b style="font-size:19px">Zero deposit</b><div style="text-align:right"><b style="font-size:24px">${fee}</b><div class="small muted">per month</div></div></div>
         <div class="muted small" style="margin-top:-14px;max-width:62%">A small monthly fee instead of a deposit</div>
         <ul><li>Nothing to pay before move-in</li><li>Added to your monthly rent</li><li class="i">The monthly fee isn't refunded</li></ul></div></div>
-      <div class="opt ${pick === "deposit" ? "on" : ""}" onclick="miPick('${id}','deposit')"><div class="box"></div><div>
+      <div class="opt ${pick === "deposit" ? "on" : ""}" role="radio" tabindex="0" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}" aria-checked="${pick === "deposit"}" onclick="miPick('${id}','deposit')"><div class="radio"></div><div>
         <b>Prefer to pay a deposit?</b><div class="muted small">${dep} once, refunded at move-out minus any charges</div></div></div>
       <div class="card pad" style="margin-top:4px"><b>Over a ${yr}-month lease</b>
         <table class="cmp" style="margin-top:8px"><tr><th></th><th class="r">Zero deposit</th><th class="r">Deposit</th></tr>
         <tr><td>Due before move-in</td><td class="r num">$0</td><td class="r num">${dep.replace(".00", "")}</td></tr>
         <tr><td>Paid during the lease</td><td class="r num">${money(m.zero_fee * yr).replace(".00", "")}</td><td class="r num">$0</td></tr>
         <tr><td>Back at move-out</td><td class="r num">$0</td><td class="r num">up to ${dep.replace(".00", "")}</td></tr></table></div>
-      <div class="small muted" style="margin:12px 2px">${esc(m.state_name)}: ${esc(m.cap_note.replace(/^OK: /, "").replace(/^[A-Z]{2}: /, ""))}. A paid deposit is held in an escrow account in the property owner's name and returned within ${m.return_days} days of move-out, minus itemized charges.</div>
+      <div class="small muted" style="margin:12px 2px">${esc(m.state_name)}: ${esc(m.cap_note.replace(/^OK: /, "").replace(/^[A-Z]{2}: /, ""))}. A paid deposit is held in an escrow account in the property owner's name and returned within ${clockText(m.return_days, m.clock_start)}, minus itemized charges.</div>
       <button class="btn pri big" ${pick ? "" : "disabled"} onclick="miChoose('${id}')">Continue</button>`);
     return;
   }
   if (["WAITING", "RETURNED"].includes(m.status) && m.choice === "deposit") {
     const meth = (S.meth && S.meth[id]) || "bank";
-    app.innerHTML = phone(m, "Pay deposit", `<div class="step">Step 2 of 3 · Payment</div><h2 style="font-size:28px;margin-bottom:14px">Pay your deposit</h2>
+    app.innerHTML = phone(m, "Pay deposit", `<div class="step">Step 2 of 5 · Payment</div><h2 style="font-size:28px;margin-bottom:14px">Pay your deposit</h2>
       ${m.status === "RETURNED" ? `<div class="banner red" style="margin:0 0 14px"><div><b>Your last payment didn't go through.</b> ${esc(m.return_reason || "")}. Try again below.</div></div>` : ""}
       <div class="card pad sum"><div class="l"><span style="color:var(--ink)">Security deposit</span><span class="num">${dep}</span></div>
         <div class="l"><span>${meth === "bank" ? "Bank transfer fee" : "Card fee"}</span><span class="num">$0.00</span></div>
         <div class="tot" style="padding-top:12px"><b style="font-size:17px">Total</b><b class="num" style="font-size:20px">${dep}</b></div></div>
       <div style="margin:18px 0 10px;font-weight:700">Pay with</div>
-      <div class="opt ${meth === "bank" ? "on" : ""}" onclick="miMeth('${id}','bank')"><div class="radio"></div><div style="flex:1"><b>Bank account</b><div class="muted small">No fee · Clears in 1–3 business days</div></div><span class="chip c-green" style="align-self:center">No fee</span></div>
-      <div class="opt ${meth === "card" ? "on" : ""}" onclick="miMeth('${id}','card')"><div class="radio"></div><div><b>Debit or credit card</b><div class="muted small">Instant · Test card in this demo</div></div></div>
+      <div class="opt ${meth === "bank" ? "on" : ""}" role="radio" tabindex="0" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}" aria-checked="${meth === "bank"}" onclick="miMeth('${id}','bank')"><div class="radio"></div><div style="flex:1"><b>Bank account</b><div class="muted small">No fee · Clears in 1–3 business days</div></div><span class="chip c-green" style="align-self:center">No fee</span></div>
+      <div class="opt ${meth === "card" ? "on" : ""}" role="radio" tabindex="0" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}" aria-checked="${meth === "card"}" onclick="miMeth('${id}','card')"><div class="radio"></div><div><b>Debit or credit card</b><div class="muted small">Instant · Test card in this demo</div></div></div>
       <div class="card pad" style="margin-top:4px"><div class="small muted">Paying from</div><b>${meth === "bank" ? esc(m.demo_bank) : "Test card ••4242"}</b>
         <div class="small faint" style="margin-top:4px">Demo account; this portal never asks for real bank or card numbers.</div></div>
       <div class="small muted" style="margin:14px 2px">By tapping Pay, you authorize ${esc(m.property)} to take ${dep} from ${meth === "bank" ? "Checking ••6789" : "card ••4242"} one time.</div>
@@ -757,8 +771,8 @@ async function pageMoveIn(id) {
     ${S.dash.demo_date ? `<button class="btn ghost small" onclick="demoDate(null)">Demo: back to today</button>` : ""}
     ${inspCta(m)}`);
 }
-function miPick(id, v) { (S.pick = S.pick || {})[id] = v; pageMoveIn(id); }
-function miMeth(id, v) { (S.meth = S.meth || {})[id] = v; pageMoveIn(id); }
+function miPick(id, v) { (S.pick = S.pick || {})[id] = v; route(); }
+function miMeth(id, v) { (S.meth = S.meth || {})[id] = v; route(); }
 async function miChoose(id) { const v = S.pick && S.pick[id]; if (!v) return;
   if (await run(() => api(`/api/move-in/${id}/choose`, {choice: v}), v === "zero" ? "Zero deposit is active" : "Next: pay your deposit")) route(); }
 async function miPay(id) { const v = (S.meth && S.meth[id]) || "bank";
@@ -776,7 +790,7 @@ const evLabel = (c, ids) => { const p = photosFor(c, ids), o = ids.length - p; r
 const notChargedLabel = r => /wear|move-in|pre-?exist/i.test(r) ? ["Wear and tear", "c-blue"] : ["Not charged", "c-grey"];
 
 function deadlineBanner(c) {
-  if (c.stage === "OVERDUE") return `<div class="banner red">${CLOCK}<div><b>Deadline passed ${fdate(c.due)}: ${left(c.days_left)}.</b> ${esc(c.state_name)} required the statement within ${c.return_days} days of move-out. Don't send anything; legal decides the next step. Exposure up to <b>${money(c.deposit * c.penalty)}</b> (${c.penalty}× the deposit).</div></div>`;
+  if (["OVERDUE", "ESCALATED"].includes(c.stage)) return `<div class="banner red">${CLOCK}<div><b>Deadline passed ${fdate(c.due)}: ${left(c.days_left)}.</b> ${esc(c.state_name)} required the statement within ${c.return_days} days of move-out, so no deductions can be taken now. Send the full ${money(c.deposit)} back right away; every day late adds risk. Penalty exposure: up to ${c.penalty}× the amount withheld (<b>${money(c.deposit * c.penalty)}</b> if nothing is returned).${c.stage === "ESCALATED" ? " Legal has been told." : ""}</div></div>`;
   if (!c.due) return `<div class="banner grey">${CLOCK}<div><b>The refund clock hasn't started.</b> ${esc(c.state_name)} starts its ${c.return_days}-day clock when the resident gives a forwarding address in writing.
     <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="small">Address received on</span><input type="date" class="f" id="fwd" style="width:170px" min="${c.move_out}" max="${S.dash.today}"><button class="btn" onclick="recordFwd('${c.id}')">Record</button></div></div></div>`;
   const done = ["APPROVED", "REFUND_SENT", "SETTLED", "ESCALATED"].includes(c.stage);
@@ -798,7 +812,8 @@ async function pageCase(id) {
   if (!c || here() !== h0) return;
   S.cur = c;
   const app = document.getElementById("app");
-  const editable = ["DRAFT", "NEEDS_FIX", "SENT_BACK"].includes(c.stage);
+  const editable = ["DRAFT", "NEEDS_FIX", "SENT_BACK", "OVERDUE", "ESCALATED"].includes(c.stage);
+  const late = ["OVERDUE", "ESCALATED"].includes(c.stage);
   const b = buf(c);
   const lines = editable ? b.lines : c.lines;
   const ledger = lines.map((l, i) => [l, i]).filter(([l]) => l.category === "unpaid_rent");
@@ -816,13 +831,15 @@ async function pageCase(id) {
       <div><div class="cap">Forwarding address</div><div class="v">${c.forwarding ? esc(c.forwarding) : '<span class="muted">Not received yet</span>'}</div></div>
       <div><div class="cap">Refund method</div><div class="v">${esc(prof.refund_to ? "Back to the original payment · " + prof.refund_to : "Original payment method")}</div></div>
     </div>
-    ${["OVERDUE", "ESCALATED"].includes(c.stage) ? `
-      <div class="block"><div class="sec"><h2>From the inspection, ${fdate(c.move_out)}</h2></div>
-      <div class="card pad"><div class="muted small" style="margin-bottom:6px">Inspection notes (not drafted: the case went straight to legal)</div>${esc(c.inspection_notes)}</div></div>
-      <div style="margin-top:22px">${c.stage === "ESCALATED" ? `<div class="banner grey"><div><b>With legal review.</b> Nothing goes to the resident until legal decides.</div></div>` : `<button class="btn danger big" style="width:auto" onclick="act('${c.id}','escalate',{},'Sent to legal review')">Send to legal review</button>`}</div>` : `
+    ${late ? `
+      <div class="block"><div class="sec"><h2>Late statement: full refund</h2></div>
+      <div class="card pad"><div class="muted small" style="margin-bottom:6px">Inspection notes, for the record only (no charges can be taken now)</div>${esc(c.inspection_notes)}</div></div>
+      <div class="block"><div class="sec"><h2>Message to ${esc(first(c.resident))}</h2></div>
+      <textarea class="f" id="msg" oninput="S.edit['${c.id}'].message=this.value;S.edit['${c.id}'].dirty=true">${esc(b.message)}</textarea></div>
+      ${c.stage === "OVERDUE" ? `<div style="margin-top:22px"><button class="btn danger" style="width:auto" onclick="act('${c.id}','escalate',{},'Legal has been told')">Also tell legal</button></div>` : ""}` : `
     <div class="block"><div class="sec"><h2>From the property ledger</h2><span class="muted small">Synced from the property-management system</span></div>
       <div class="card">${ledger.length ? ledger.map(([l, i]) => chargeRow(c, l, i, editable)).join("") :
-        `<div class="row"><div class="main"><div class="ttl">Unpaid rent</div><div class="desc">Paid through move-out</div></div><div class="amt"><b class="num">$0.00</b></div></div>`}</div></div>
+        `<div class="row"><div class="main"><div class="ttl">Unpaid rent</div><div class="desc">No unpaid rent on the ledger</div></div><div class="amt"><b class="num">$0.00</b></div></div>`}</div></div>
     <div class="block"><div class="sec"><h2>From the inspection, ${fdate(c.move_out)}</h2>${editable ? `<button class="btn" onclick="S.adding=!S.adding;pageCase('${c.id}')">+ Add charge</button>` : ""}</div>
       <div class="card">${insp.map(([l, i]) => chargeRow(c, l, i, editable)).join("")}
         ${c.excluded.map(x => `<div class="row off"><div class="ph">${CAM}</div><div class="main"><div class="ttl">${esc(x.item)} ${chip(notChargedLabel(x.reason))}</div><div class="desc">${esc(x.reason)}</div></div><div class="amt"><span class="muted">Not charged</span></div></div>`).join("")}
@@ -844,7 +861,7 @@ function summaryCard(c, rr) {
   const owed = rr.balance_owed || 0;
   return `<div class="card pad sum"><div class="sec" style="margin-bottom:8px"><h2>Summary</h2>${chip(refundChip(rr.refund, c.deposit, owed))}</div>
     <div class="l"><span>Deposit</span><span class="num">${money(c.deposit)}</span></div>
-    <div class="l"><span>Interest</span><span class="num">$0.00</span></div>
+    <div class="l"><span>Interest</span><span class="num">${c.interest_required === "no" || !c.interest_required ? "$0.00" : "not included"}</span></div>
     <div class="l"><span>Ledger charges</span><span class="num">${money(lsum, true)}</span></div>
     <div class="l"><span>Inspection charges</span><span class="num">${money(isum, true)}</span></div>
     ${owed > 0 ? `<div class="tot"><span><b style="font-size:16px">${esc(first(c.resident))} owes</b></span><b class="num" style="color:var(--red)">${money(owed)}</b></div>
@@ -856,7 +873,8 @@ function summaryCard(c, rr) {
 }
 function checksCard(chk) {
   if (!chk) return "";
-  const items = [`<div><span class="ok">✓</span>State rules applied (${esc(S.cur.statute)})</div>`, `<div><span class="ok">✓</span>Deposit within the legal cap</div>`]
+  const capBad = /legal cap/i.test(S.cur.reason || "");
+  const items = [`<div><span class="ok">✓</span>State rules applied (${esc(S.cur.statute)})</div>`, capBad ? `<div><span class="no">✕</span>Deposit on file is over the legal cap</div>` : `<div><span class="ok">✓</span>Deposit within the legal cap</div>`]
     .concat(chk.blocks.map(x => `<div><span class="no">✕</span>${esc(x)}</div>`))
     .concat(chk.warnings.map(x => `<div><span class="wn">!</span>${esc(x)}</div>`));
   if (!chk.blocks.length) items.push(`<div><span class="ok">✓</span>Every charge has evidence and follows ${esc(S.cur.state_name)} rules</div>`);
@@ -870,7 +888,7 @@ function caseSide(c, editable) {
   if (editable) {
     html += checksCard(chk);
     const canSubmit = S.role === "agent";
-    html += `<div class="card pad"><b style="font-size:16px">Goes to the community manager</b>
+    html += `<div class="card pad"><b style="font-size:16px">${["OVERDUE", "ESCALATED"].includes(c.stage) ? "Full refund · goes to the community manager" : "Goes to the community manager"}</b>
       <div class="muted small" style="margin:6px 0 16px">The leasing agent finishes the statement; a community manager approves it before any money moves. Approve stays locked while a check fails.</div>
       <button class="btn pri big" ${chk.blocks.length || !canSubmit ? "disabled" : ""} onclick="submitStmt('${c.id}')">Submit for approval</button>
       <button class="btn big" style="margin-top:10px" onclick="saveDraft('${c.id}')">Save draft</button>
@@ -879,8 +897,6 @@ function caseSide(c, editable) {
     html += checksCard(chk) + `<div class="card pad"><b>Waiting on the community manager</b><div class="muted small" style="margin:6px 0 14px">Submitted by ${esc(c.submitted_by)}, ${esc(when(c.submitted_at))}.</div><a class="btn big" style="display:block;text-align:center" href="#/approvals/${c.id}">Open in Approvals</a></div>`;
   } else if (["APPROVED", "REFUND_SENT", "SETTLED"].includes(c.stage)) {
     html += moneyPath(c);
-  } else if (c.stage === "ESCALATED") {
-    html += `<div class="card pad"><b>With legal review</b><div class="muted small" style="margin-top:6px">Nothing goes to the resident until legal decides.</div></div>`;
   }
   html += `<div class="card pad act"><h2 style="margin-bottom:6px">Activity</h2>${c.activity.slice(0, 6).map(a => `<div><b>${esc(a.what)}</b><span>${esc(when(a.when))}${a.who && !["system", "inspection"].includes(a.who) ? " · " + esc(a.who) : ""}</span></div>`).join("")}</div>`;
   return html;
@@ -935,33 +951,36 @@ function moneyPath(c) {
   let action = "";
   if (!refunded) action = `<button class="btn pri big" onclick="act('${c.id}','refund',{},'Refund sent')">${c.refund > 0 ? "Send " + money(c.refund) + " refund" : "Close: no refund due"}</button>`;
   else if (q) action = `<div class="banner amber" style="margin:8px 0 0"><div><b>${esc(first(c.resident))} questioned a charge.</b> "${esc(c.question.note)}"${c.question.line ? ` (${esc(c.question.line)})` : ""}. The owner payout is on hold.</div></div>
-      ${S.role === "manager" ? `<button class="btn big" style="margin-top:10px" onclick="act('${c.id}','resolve',{answer:'Reviewed with resident'},'Question resolved; payout released')">Mark resolved</button>` : ""}`;
+      ${S.role === "manager" ? `<textarea class="f" id="q-ans" style="margin-top:10px" placeholder="Your answer to ${esc(first(c.resident))}"></textarea>
+        <button class="btn big" style="margin-top:8px" onclick="resolveQ('${c.id}')">Answer and resolve</button>` : `<div class="small muted" style="margin-top:8px">The community manager answers it.</div>`}`;
   else if (ownerPaid) action = `<div class="small muted">Settled: ${money(o.paid.amount / 100)} paid to ${esc(o.paid.owner)} (${esc(o.paid.id)}).</div>`;
   else if (o.eligible) action = `<button class="btn pri big" ${S.role === "manager" ? "" : "disabled"} onclick="act('${c.id}','owner-payout',{},'Deductions paid to the owner')">Pay ${money(o.amount)} to ${esc(o.name || "owner")}</button>`;
-  else action = `<div class="small muted">Owner payout waits: ${esc(o.reason)}.</div>${release && !c.demo_date ? `<button class="btn ghost small" onclick="demoDate('${release}')">Demo: jump to ${fdate(release)}</button>` : ""}`;
+  else action = `<div class="small muted">Owner payout waits: ${esc(isoNice(o.reason))}.</div>${release && !c.demo_date ? `<button class="btn ghost small" onclick="demoDate('${release}')">Demo: jump to ${fdate(release)}</button>` : ""}`;
   return `<div class="card pad"><div class="cap" style="margin-bottom:10px">Where the money goes</div>
     <div class="track">${steps.map(([s, t, sub]) => `<div class="st ${s}"><i></i><b>${t}</b><span>${esc(sub)}</span></div>`).join("")}</div>
     <div style="margin-top:14px">${action}</div>
     ${p.refund_id ? `<div class="small faint" style="margin-top:10px">${esc(S.dash.gateway)} · ${esc(p.refund_id)}</div>` : ""}
     ${c.demo_date ? `<div class="small" style="margin-top:6px;color:var(--amber)">Demo date: ${fdate(c.as_of, true)} <button class="btn ghost small" onclick="demoDate(null)">back to today</button></div>` : ""}</div>`;
 }
+async function resolveQ(id) { const a = (document.getElementById("q-ans") || {}).value || ""; if (!a.trim()) return toast("Write the answer to the resident", true);
+  await act(id, "resolve", {answer: a.trim()}, "Question answered; payout no longer on hold"); }
 async function demoDate(d) { await run(() => api("/api/demo-date", {date: d}), d ? "Demo date set to " + fdate(d, true) : "Back to today"); route(); }
 
 // ---------- approvals (community manager)
 async function pageApprovals(id) {
   const all = S.dash.cases;
   const needs = all.filter(c => c.stage === "SUBMITTED");
-  const waiting = all.filter(c => ["APPROVED", "OVERDUE"].includes(c.stage) || (c.question && c.question.status === "open"));
+  const waiting = all.filter(c => ["APPROVED", "OVERDUE", "ESCALATED"].includes(c.stage) || (c.question && c.question.status === "open"));
   const recent = all.filter(c => ["REFUND_SENT", "SETTLED"].includes(c.stage) && !(c.question && c.question.status === "open"));
   const sel = id || (needs[0] || waiting[0] || recent[0] || {}).id;
   const card = c => {
     const owed = c.balance_owed > 0;
     const right = owed ? `<span style="color:var(--amber)">${money(c.balance_owed)} owed</span>` : c.refund != null ? money(c.refund) : "";
     let foot = c.stage === "SUBMITTED" ? `From ${esc(c.submitted_by)}, ${esc(when(c.submitted_at))}`
-      : c.stage === "OVERDUE" ? "Missed the deadline: goes to legal" : c.question && c.question.status === "open" ? "Resident questioned a charge"
-      : c.stage === "APPROVED" ? "Approved; refund not sent yet" : `Refund sent ${fdate(c.approved_at)}`;
+      : ["OVERDUE", "ESCALATED"].includes(c.stage) ? "Missed the deadline: send the full refund" : c.question && c.question.status === "open" ? "Resident questioned a charge"
+      : c.stage === "APPROVED" ? "Approved; refund not sent yet" : c.balance_owed > 0 ? `Statement sent ${fdate(c.approved_at)} · resident owes the balance` : c.refund > 0 ? `Refund sent ${fdate(c.approved_at)}` : `Statement sent ${fdate(c.approved_at)}`;
     return `<a class="card qc ${c.id === sel ? "sel" : ""}" href="#/approvals/${c.id}"><div class="h"><span>${esc(c.resident)} · ${esc(c.unit)}</span><span class="num">${right}</span></div>
-      <div class="m">${c.stage === "OVERDUE" ? chip(STAGE.OVERDUE) : chip(refundChip(c.refund || 0, c.deposit, c.balance_owed || 0))}
+      <div class="m">${["OVERDUE", "ESCALATED"].includes(c.stage) ? chip(STAGE[c.stage]) : chip(refundChip(c.refund || 0, c.deposit, c.balance_owed || 0))}
       ${c.due && !["REFUND_SENT", "SETTLED"].includes(c.stage) ? `<span style="color:${c.days_left <= 3 ? "var(--red)" : "var(--muted)"};font-weight:600">Due ${fdate(c.due)} · ${left(c.days_left).toLowerCase()}</span>` : ""}</div>
       <div class="f">${foot}</div></a>`;
   };
@@ -983,18 +1002,18 @@ async function pageApprovals(id) {
       <textarea class="f" id="note" style="margin-top:8px" placeholder="For example: can we add the receipt for the carpet cleaning?"></textarea></div>
       ${c.check && c.check.blocks.length ? `<div class="banner red">✕ ${esc(c.check.blocks.join("; "))}</div>` : ""}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px">
-        <button class="btn pri big" ${mgr && !(c.check && c.check.blocks.length) ? "" : "disabled"} onclick="act('${c.id}','approve',{},'Approved and refund sent')">${c.refund > 0 ? "Approve and send refund" : "Approve statement"}</button>
+        <button class="btn pri big" ${mgr && !(c.check && c.check.blocks.length) ? "" : "disabled"} onclick="act('${c.id}','approve',{},'${c.refund > 0 ? "Approved and refund sent" : "Approved; statement sent"}')">${c.refund > 0 ? "Approve and send refund" : "Approve statement"}</button>
         <button class="btn big" ${mgr ? "" : "disabled"} onclick="sendBack('${c.id}')">Send back to agent</button></div>
       ${mgr ? "" : `<div class="small muted" style="margin-top:10px">You're viewing as the leasing agent, who can't approve their own statement. Switch to the community manager (top right).</div>`}`;
   } else if (["APPROVED", "REFUND_SENT", "SETTLED"].includes(c.stage)) {
     actions = `<div class="block">${moneyPath(c)}</div><div style="margin-top:12px"><a href="#/resident/${c.id}">See what ${esc(first(c.resident))} sees →</a></div>`;
-  } else if (c.stage === "OVERDUE") {
-    actions = `<div class="banner red">${CLOCK}<div><b>Deadline passed ${fdate(c.due)}.</b> ${esc(c.reason)}</div></div><button class="btn danger big" onclick="act('${c.id}','escalate',{},'Sent to legal review')">Send to legal review</button>`;
+  } else if (["OVERDUE", "ESCALATED"].includes(c.stage)) {
+    actions = `<div class="banner red">${CLOCK}<div><b>Deadline passed ${fdate(c.due)}.</b> No deductions can be taken. The leasing agent sends a full-refund statement; you approve it here.</div></div><a class="btn big" style="display:block;text-align:center" href="#/case/${c.id}">Open the case</a>`;
   }
   document.getElementById("apd").innerHTML = `<div class="card pad">
-    <div class="sec" style="margin-bottom:4px"><h2 style="font-size:26px">${esc(c.resident)} · Unit ${esc(c.unit)}</h2>${c.stage === "OVERDUE" ? chip(STAGE.OVERDUE) : chip(refundChip(c.refund || 0, c.deposit, c.balance_owed || 0))}</div>
+    <div class="sec" style="margin-bottom:4px"><h2 style="font-size:26px">${esc(c.resident)} · Unit ${esc(c.unit)}</h2>${["OVERDUE", "ESCALATED"].includes(c.stage) ? chip(STAGE[c.stage]) : chip(refundChip(c.refund || 0, c.deposit, c.balance_owed || 0))}</div>
     <div class="muted">Moved out ${fdate(c.move_out)} · ${esc(c.state_name)} · Refund back to ${esc((c.profile || {}).refund_to || "original payment")}</div>
-    ${c.stage === "OVERDUE" ? "" : `<div class="card stmt" style="margin-top:18px">
+    ${["OVERDUE", "ESCALATED"].includes(c.stage) ? "" : `<div class="card stmt" style="margin-top:18px">
       <div class="l"><b>Security deposit</b><b class="num">${money(c.deposit)}</b></div>
       ${c.lines.map(l => `<div class="l"><span>${esc(l.item)}${l.category === "unpaid_rent" ? ' <span class="faint">· ledger</span>' : ""}</span><span class="num">${money(l.amount, true)}</span></div>`).join("")}
       ${c.excluded.map(x => `<div class="l off"><span>${esc(x.item)} <span class="faint">· ${esc(notChargedLabel(x.reason)[0].toLowerCase())}</span></span><span>Not charged</span></div>`).join("")}
@@ -1034,14 +1053,14 @@ async function pageResident(id) {
       ${c.lines.map(l => `<div class="pl"><div class="ph">${CAM}<span style="font-size:10px">${photosFor(c, l.evidence_ids) ? "Photo" : "Record"}</span></div><div class="main"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(l.item)}</b><b class="num">${money(l.amount, true)}</b></div><div class="small muted">${esc(l.reasoning)}</div></div></div>`).join("")}
       <div class="pl"><span class="main muted">Total charges</span><span class="num">${money(total, true)}</span></div>
       <div class="pl"><b class="main" style="font-size:17px">${owed ? "You owe" : "Refund"}</b><b class="num" style="font-size:17px">${money(owed ? c.balance_owed : c.refund)}</b></div></div>
-      ${c.excluded.length ? `<div class="card pad" style="margin-top:14px"><b>Not charged: normal wear and tear</b><div class="muted small" style="margin-top:6px">${c.excluded.map(x => esc(x.item.replace(/\.$/, ""))).join("; ")}. These come from everyday use or were there at move-in, so they aren't charged to you.</div></div>` : ""}
+      ${c.excluded.length ? `<div class="card pad" style="margin-top:14px"><b>Not charged to you</b>${c.excluded.map(x => `<div class="small" style="margin-top:6px"><b>${esc(x.item.replace(/\.$/, ""))}</b><span class="muted"> · ${esc(/wear|move-in|pre-?exist/i.test(x.reason) ? "normal wear and tear, or already there at move-in" : /waived/i.test(x.reason) ? "waived after you disputed it" : "removed by our review")}</span></div>`).join("")}</div>` : ""}
       <div style="margin-top:16px">${c.question && c.question.status === "open"
         ? `<div class="card pad"><b>We got your question</b><div class="small muted" style="margin-top:4px">"${esc(c.question.note)}" The community manager will reply, and any disputed money stays put until then.</div></div>`
         : S.qform ? `<div class="card pad"><b>Question a charge</b>
             <select class="f" id="q-line" style="margin-top:10px">${c.lines.map(l => `<option>${esc(l.item)}</option>`).join("")}<option>Something else</option></select>
             <textarea class="f" id="q-note" style="margin-top:8px" placeholder="What doesn't look right?"></textarea>
             <button class="btn pri big" style="margin-top:10px" onclick="ask('${c.id}')">Send question</button></div>`
-        : `<button class="btn big" style="border:2px solid var(--green);color:var(--green)" onclick="S.qform=true;pageResident('${c.id}')">Question a charge</button>`}
+        : `<button class="btn big" style="border:2px solid var(--green);color:var(--green)" onclick="S.qform=true;route()">Question a charge</button>`}
       <div class="small muted" style="text-align:center;margin-top:10px">Approved by ${esc(c.property)}'s community manager on ${fdate(c.approved_at)}.</div></div>`;
   }
   document.getElementById("app").innerHTML = `<div class="small muted" style="text-align:center;margin-bottom:14px">${esc(c.resident)}'s phone</div>
