@@ -13,7 +13,12 @@ CODE = args[1] if len(args) > 1 else None
 if not BASE.startswith(("http://127.0.0.1", "http://localhost")) and "--reset-ok" not in sys.argv:
     sys.exit("This check resets the demo data before and after. Add --reset-ok to run it against " + BASE)
 jar = http.cookiejar.CookieJar()
-op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+# Hosted: run on a demo copy of our own, so a browser demo (or a tab opened before a deploy, which has no
+# copy cookie and lands on the shared "main" copy) can't reset the data mid-check.
+_host = urllib.parse.urlsplit(BASE).hostname
+jar.set_cookie(http.cookiejar.Cookie(0, "copy", "e2e" + "".join(__import__("secrets").token_hex(4)), None, False, _host, False, False,
+                                     "/", True, False, None, False, None, None, {}))
+op =urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 op.addheaders = [("User-Agent", "e2e-check"), ("Origin", BASE), ("X-Portal", "1")]
 results = []
 

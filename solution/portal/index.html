@@ -602,9 +602,9 @@ async function pageLeaseLock() {
   <div class="tiles" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-top:0">${Object.entries(TABS).map(([k, [l, dsc]]) => `<a class="tile" href="#/ll/${k}" style="color:inherit"><div class="tl2" style="padding-right:0">${l}${k === "bank" ? ` · ${d.bank.length}` : ""}</div><div class="s2" style="margin-top:8px">${dsc}</div><div class="small" style="color:var(--green);font-weight:600;margin-top:8px">Open ›</div></a>`).join("")}</div>`;
 }
 
-// ---------- resident journey: deposit -> move-in inspection -> move-out inspection -> statement -> refund
-function journey(steps) {
-  return `<div class="card jr" style="margin-bottom:14px"><div class="cap" style="padding:8px 16px 2px">Your deposit, start to finish</div>${steps.map(([st, t, sub, link], i) =>
+// ---------- resident journey: move-in (choose -> pay -> move-in inspection); move-out (inspection -> statement -> refund)
+function journey(steps, title = "Your deposit, start to finish") {
+  return `<div class="card jr" style="margin-bottom:14px"><div class="cap" style="padding:8px 16px 2px">${title}</div>${steps.map(([st, t, sub, link], i) =>
     `<div class="s ${st}"><div class="n2">${st === "done" ? "✓" : i + 1}</div><div><b>${t}</b><div class="small muted">${sub || ""}</div></div>${link || ""}</div>`).join("")}</div>`;
 }
 function inspSub(x, phase) {
@@ -627,9 +627,7 @@ function moveInJourney(m) {
     [chosen ? "done" : "now", "Choose how to cover your deposit", chosen ? (m.choice === "zero" ? "Zero deposit" : "Pay a deposit") : "Zero deposit or a deposit"],
     payStep,
     [ins, "Move-in inspection", paid ? inspSub(x) + (x && !x.locked_at ? " · photograph each room on move-in day" : "") : "Opens once your deposit is done",
-      paid ? `<a class="go" href="#/resident-insp/${m.id}-move_in">${x && x.locked_at ? "View" : "Start"} ›</a>` : ""],
-    ["later", "Move-out inspection", "When you move out, you and the manager photograph each room again"],
-    ["later", m.choice === "zero" ? "Move-out statement" : "Statement and refund", `${esc(m.state_name)} law: within ${clockText(m.return_days, m.clock_start)}`]]);
+      paid ? `<a class="go" href="#/resident-insp/${m.id}-move_in">${x && x.locked_at ? "View" : "Start"} ›</a>` : ""]], "Your move-in, start to finish");
 }
 function moveOutJourney(c) {
   const i = c.inspections || {}, mi = i.move_in, mo = i.move_out;
@@ -647,12 +645,12 @@ function moveOutJourney(c) {
 function addJourney(html) { const b = document.querySelector(".phone .body"); if (b) b.insertAdjacentHTML("beforeend", `<div style="margin-top:18px">${html}</div>`); }
 function inspCta(m) {
   const x = m.inspection;
-  if (!m.keys_ready) return `<div class="card pad" style="margin-top:16px;opacity:.75"><div class="step" style="margin:0 0 4px">Step 3 of 5 · Move-in inspection</div>
+  if (!m.keys_ready) return `<div class="card pad" style="margin-top:16px;opacity:.75"><div class="step" style="margin:0 0 4px">Step 3 of 3 · Move-in inspection</div>
     <div class="small muted">Opens when your payment clears. Then you'll photograph each room on move-in day.</div></div>`;
-  if (x && x.locked_at) return `<div class="card pad" style="margin-top:16px"><div class="step" style="margin:0 0 4px">Step 3 of 5 · Move-in inspection</div>
+  if (x && x.locked_at) return `<div class="card pad" style="margin-top:16px"><div class="step" style="margin:0 0 4px">Step 3 of 3 · Move-in inspection</div>
     <b>Done: signed by you and the manager</b><div class="small muted">Anything in these photos can't be charged when you move out.</div>
     <a class="btn big" style="margin-top:10px;display:block;text-align:center" href="#/resident-insp/${m.id}-move_in">View your move-in photos</a></div>`;
-  return `<div class="card pad" style="margin-top:16px;border:2px solid var(--green)"><div class="step" style="margin:0 0 4px;color:var(--green)">Step 3 of 5 · Move-in inspection</div>
+  return `<div class="card pad" style="margin-top:16px;border:2px solid var(--green)"><div class="step" style="margin:0 0 4px;color:var(--green)">Step 3 of 3 · Move-in inspection</div>
     <b style="font-size:18px">Photograph every room on move-in day</b>
     <div class="small muted" style="margin:4px 0 10px">You and the property manager each take photos of all ${x ? x.rooms : 6} rooms and sign. It protects your deposit: anything already damaged can't be charged later.</div>
     ${x && x.covered.tenant ? `<div class="prog" style="margin-bottom:6px"><i style="width:${100 * x.covered.tenant / x.rooms}%"></i></div><div class="small muted" style="margin-bottom:10px">${x.covered.tenant} of ${x.rooms} rooms done</div>` : ""}
@@ -719,7 +717,7 @@ async function pageTenantInsp(rid) {
   if (r.blocked) {
     document.getElementById("app").innerHTML = `<div class="small muted" style="text-align:center;margin-bottom:14px">${esc(r.resident)}'s phone</div>
       <div class="phone"><div class="ph-top"><a href="#/move-in/${r.lease}" style="color:var(--ink)">‹</a> Move-in inspection</div>
-      <div class="body"><div class="step">Step 3 of 5 · Move-in inspection</div><h2 style="font-size:24px;margin:2px 0 10px">Not open yet</h2>
+      <div class="body"><div class="step">Step 3 of 3 · Move-in inspection</div><h2 style="font-size:24px;margin:2px 0 10px">Not open yet</h2>
       <div class="banner grey" style="margin:0 0 14px">${CLOCK}<div>${esc(r.blocked)}</div></div>
       <a class="btn pri big" style="display:block;text-align:center" href="#/move-in/${r.lease}">Go to the deposit step</a></div></div>`;
     return;
@@ -743,7 +741,7 @@ async function pageTenantInsp(rid) {
     <div class="body">
       ${r.locked_at ? `<div class="banner grey" style="margin:0 0 14px;background:var(--green-soft);color:#21463A">✓<div>Signed by you and the property manager on ${fdate(r.locked_at, true)}. The report is locked, so neither side can change it.</div></div>`
         : r.signed.tenant ? `<div class="banner grey" style="margin:0 0 14px">${CLOCK}<div>You signed on ${fdate(r.signed.tenant)}. Waiting for the property manager to sign.</div></div>`
-        : `${r.lease.startsWith("M") ? `<div class="step">Step 3 of 5 · Move-in inspection</div>` : ""}<h2 style="font-size:24px;line-height:1.2;margin:2px 0 8px">Photograph every room</h2>
+        : `${r.lease.startsWith("M") ? `<div class="step">Step 3 of 3 · Move-in inspection</div>` : ""}<h2 style="font-size:24px;line-height:1.2;margin:2px 0 8px">Photograph every room</h2>
            <div class="muted small" style="margin-bottom:12px">${r.phase === "move_in" ? "These photos protect you at move-out: anything visible now can't be charged later." : "Show how you left each room. Your photos sit next to the manager's, so both sides are on record."} Each room needs 2 photos or 1 video.</div>
            <div class="prog" style="margin-bottom:6px"><i style="width:${100 * done / cov.length}%"></i></div><div class="small muted" style="margin-bottom:14px">${done} of ${cov.length} rooms done</div>`}
       <div class="card">${r.rooms.map((room, i) => {
@@ -1090,7 +1088,7 @@ async function pageMoveIn(id) {
   const fee = money(m.zero_fee).replace(".00", ""), dep = money(m.deposit), yr = m.lease_months;
   if (["WAITING", "RETURNED"].includes(m.status) && m.choice !== "deposit") {
     const pick = S.pick && S.pick[id];
-    app.innerHTML = phone(m, "", `<div class="step">Step 1 of 5 · Choose</div>
+    app.innerHTML = phone(m, "", `<div class="step">Step 1 of 3 · Choose</div>
       <h2 style="font-size:28px;line-height:1.2;margin-bottom:8px">How would you like to cover your deposit?</h2>
       <div class="muted" style="margin-bottom:18px">Either option is fine. Your choice doesn't affect your approval.</div>
       <div class="opt ${pick === "zero" ? "on" : ""}" role="radio" tabindex="0" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}" aria-checked="${pick === "zero"}" onclick="miPick('${id}','zero')"><div class="radio"></div><div style="flex:1">
@@ -1114,7 +1112,7 @@ async function pageMoveIn(id) {
     const opt = (k, title, sub, chipHtml) => `<div class="opt ${meth === k ? "on" : ""}" ${KEYS} aria-checked="${meth === k}" onclick="miMeth('${id}','${k}')"><div class="radio"></div><div style="flex:1"><b>${title}</b><div class="muted small">${sub}</div></div>${chipHtml || ""}</div>`;
     const from = {bank: esc(m.demo_bank), card: "Test card ••4242", cash: "Cash at a participating store", check: "Cheque at the leasing office"}[meth];
     const cta = {bank: `Pay ${money(now)}`, card: `Pay ${money(now)}`, cash: "Get my payment code", check: "I'll bring a cheque"}[meth];
-    app.innerHTML = phone(m, "Pay deposit", `<div class="step">Step 2 of 5 · Payment</div><h2 style="font-size:28px;margin-bottom:14px">Pay your deposit</h2>
+    app.innerHTML = phone(m, "Pay deposit", `<div class="step">Step 2 of 3 · Payment</div><h2 style="font-size:28px;margin-bottom:14px">Pay your deposit</h2>
       ${m.status === "RETURNED" ? `<div class="banner red" style="margin:0 0 14px"><div><b>Your last payment didn't go through.</b> ${esc(m.return_reason || "")}. Try again below.</div></div>` : ""}
       ${ip.offered ? `<div style="margin:0 0 10px;font-weight:700">How much now</div>
         <div class="opt ${inst ? "" : "on"}" ${KEYS} aria-checked="${!inst}" onclick="miPlan('${id}','full')"><div class="radio"></div><div style="flex:1"><b>All at once</b><div class="muted small">${money(m.deposit)} today</div></div></div>
@@ -1137,7 +1135,7 @@ async function pageMoveIn(id) {
     return;
   }
   if (m.status === "AWAITING_CASH") {
-    app.innerHTML = phone(m, "Pay with cash", `<div class="step">Step 2 of 5 · Payment</div><h2 style="font-size:26px;margin-bottom:8px">Pay ${money(m.due_now)} at a store</h2>
+    app.innerHTML = phone(m, "Pay with cash", `<div class="step">Step 2 of 3 · Payment</div><h2 style="font-size:26px;margin-bottom:8px">Pay ${money(m.due_now)} at a store</h2>
       <div class="muted" style="margin-bottom:16px">Show this code at the counter of any participating store. Pay in cash; you get a printed receipt.</div>
       <div class="card pad" style="text-align:center"><div class="small muted">Payment code</div>
         <div style="font:700 30px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.08em;margin:8px 0">${esc(m.code)}</div>
@@ -1152,7 +1150,7 @@ async function pageMoveIn(id) {
     return;
   }
   if (m.status === "AWAITING_CHECK") {
-    app.innerHTML = phone(m, "Pay by cheque", `<div class="step">Step 2 of 5 · Payment</div><h2 style="font-size:26px;margin-bottom:8px">Bring a cheque for ${money(m.due_now)}</h2>
+    app.innerHTML = phone(m, "Pay by cheque", `<div class="step">Step 2 of 3 · Payment</div><h2 style="font-size:26px;margin-bottom:8px">Bring a cheque for ${money(m.due_now)}</h2>
       <div class="muted" style="margin-bottom:16px">Make it payable to <b>${esc(m.property)}</b> and hand it in at the leasing office. Write unit ${esc(m.unit)} on the memo line.</div>
       <div class="card">${[["Amount", `<b>${money(m.due_now)}</b>`], ["Payable to", esc(m.property)], ["Memo", "Unit " + esc(m.unit) + " deposit"], ["Where it goes", "Deposited the same day into the owner's escrow account"]].map(([a, b]) =>
         `<div class="pl"><span class="main muted">${a}</span><span style="text-align:right">${b}</span></div>`).join("")}</div>
