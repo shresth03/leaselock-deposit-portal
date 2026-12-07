@@ -87,6 +87,34 @@
    "deposit": 3100,
    "zero_fee": 89,
    "start": "clearing"
+  },
+  {
+   "id": "M1007",
+   "resident": "Tomás Rivera",
+   "email_hint": "t•••@example.com",
+   "unit": "0415",
+   "property": "Cascade Commons",
+   "city": "Tacoma, WA",
+   "state": "WA",
+   "move_in": "2026-12-12",
+   "rent": 1650,
+   "deposit": 1200,
+   "zero_fee": 49,
+   "start": "installments"
+  },
+  {
+   "id": "M1008",
+   "resident": "Nia Adebayo",
+   "email_hint": "n•••@example.com",
+   "unit": "0221",
+   "property": "Bayview Homes",
+   "city": "Oakland, CA",
+   "state": "CA",
+   "move_in": "2026-12-22",
+   "rent": 2300,
+   "deposit": 1000,
+   "zero_fee": 49,
+   "start": "check_pending"
   }
  ]
 }

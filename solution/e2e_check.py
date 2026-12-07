@@ -189,6 +189,21 @@ s, j = call("POST", "/api/case/D90005/approve", {"role": "manager"})
 check("Late full refund approved and sent", s == 200 and j.get("refund") == d["deposit"], f"{s} {j.get('error')} {j.get('refund')}")
 s, ll = call("GET", "/api/leaselock");                   check("LeaseLock dashboard loads", s == 200 and ll, s)
 
+# ---------------------------------------------------------------- payment options: cash at a store, cheque, installments
+print("\n-- Payment options"); call("POST", "/api/reset")
+call("POST", "/api/move-in/M1004/choose", {"choice": "deposit"})
+s, m = call("POST", "/api/move-in/M1004/pay", {"method": "cash"})
+check("Cash: store payment code issued, keys wait", s == 200 and m.get("status") == "AWAITING_CASH" and m.get("code") and not m.get("keys_ready"), (s, m.get("status")))
+s, m = call("POST", "/api/move-in/M1004/cash-paid", {})
+check("Cash: network confirms, settles next business day", s == 200 and m.get("status") == "CLEARING" and m.get("clears_on"), (s, m.get("status")))
+s, m = call("POST", "/api/move-in/M1008/check-received", {"role": "agent"})
+check("Cheque: staff record it into escrow", s == 200 and m.get("status") == "CLEARING", (s, m.get("status")))
+s, m = call("GET", "/api/move-in/M1007")
+check("Washington: installments required by law", s == 200 and (m.get("installments") or {}).get("required") and m.get("plan"), m.get("installments"))
+call("POST", "/api/move-in/M1003/change", {})
+s, j = call("POST", "/api/move-in/M1003/pay", {"method": "cash"})
+check("Already-paid deposit can't be paid again", s == 409 or (j.get("status") == "PAID"), (s, j.get("status")))
+
 # ---------------------------------------------------------------- security basics
 req = urllib.request.Request(BASE + "/api/reset", data=b"{}", method="POST", headers={"Origin": "https://evil.example", "Content-Type": "application/json"})
 try:

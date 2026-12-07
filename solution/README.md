@@ -216,3 +216,43 @@ For Stripe test mode, create test connected accounts in the Stripe dashboard and
 
 Known simplifications (not modelled): cap exceptions (CT tenants 62+, CA small landlords, MD), the PA cap dropping to one month after year one, MI's 4-day forwarding-address condition, KY's 60-day extension when deductions are disputed, and penalties written as "up to" are shown as the maximum. On Vercel, demo state lives in one server instance's temporary storage, so it resets when Vercel starts a new instance.
 
+
+## Payment options
+
+| Method | How it works in the portal | Where the money goes |
+|---|---|---|
+| Bank transfer | Test account; clears in 1–3 business days | Owner's escrow account |
+| Card | Test card through the payment gateway (test mode) | Owner's escrow account |
+| Cash at a store | Resident gets a payment code and pays at a participating store. A retail cash network confirms the payment and settles it the next business day. This follows the PayNearMe and MoneyGram bill-pay model. **Simulated: no partner agreement exists.** | Owner's escrow account; no cash is handled at the office |
+| Cheque | Resident hands it in at the leasing office; staff click **Record cheque**, which models a same-day remote deposit; it clears in 2 business days | Owner's escrow account |
+
+**Installments.** Every deposit can be split into 3 monthly payments: the first at signing, the rest with rent, with no fee or interest. Keys unlock after the first payment clears.
+
+- **Washington:** this is a legal right under RCW 59.18.610, checked against the statute text. The portal labels it as required. It isn't required when the deposit is 25% of rent or less.
+- **Other states:** the plan is offered as property policy.
+- **Not confirmed:** reports of local installment rules in Philadelphia and Cincinnati could not be checked against the code text, so they are not enforced.
+- **Confirmed absent:** Delaware (25 Del. C. § 5514) and New York (GOL § 7-108) have no installment right.
+
+## Guided demo (▶ Demo)
+
+The **▶ Demo** button runs four scripted use cases. Each one resets the demo data first. On every step, the panel shows who owns the step (Resident, Property management, Payment network or LeaseLock), and the main button performs the step.
+
+1. **Move-in 1:** Jordan (TX) pays by bank, the transfer clears, and both sides do the move-in inspection.
+2. **Move-in 2:** Hana (CA) pays cash at a store, Nia's cheque is recorded, and Tomás (WA) pays in installments.
+3. **Move-out 1:** Maya (CA) does her move-out photos, then:
+   - the manager records a finding, Maya disputes it, and the manager upholds it;
+   - the leasing agent submits the statement and the community manager approves it, which sends the refund;
+   - the owner is paid after the dispute window.
+4. **Move-out 2:** Leo's (NY) deadline has passed, so deductions are blocked; the full refund is approved and sent.
+
+The panel's picker screen also has a "Who owns each step" table for the presentation.
+
+The sample residents start at different steps:
+
+- invited and undecided
+- zero deposit
+- paid by card
+- bank payment returned
+- bank transfer clearing
+- paying in installments
+- cheque expected

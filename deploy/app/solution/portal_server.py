@@ -475,6 +475,9 @@ def act_forwarding(cid, body):
 # ------------------------------------------------------------------ move-ins (resident chooses zero deposit or pays a deposit)
 MOVEINS, MOVEIN_STATE = DATA / "move_ins.json", DATA / "move_in_state.json"
 DEMO_BANK = "Test Bank · Checking ••6789"          # demo account label; the portal never collects bank or card numbers
+CASH_NETWORK = "Retail cash network (simulated)"    # the PayNearMe / MoneyGram model: pay cash at a store with a code; no real partner
+METHODS = {"bank": "Bank transfer", "card": "Card", "cash": "Cash at a store", "check": "Cheque"}
+PENDING = ("AWAITING_CASH", "AWAITING_CHECK")       # waiting for the resident to pay at a store or hand in a cheque
 
 
 def _mi_cfg():
@@ -494,10 +497,32 @@ def _mi_seed(m):
         return {**base, "choice": "deposit", "method": "bank", "status": "RETURNED", "paid_at": "2026-11-26T09:40:00", "receipt": "DEP-20449",
                 "return_reason": "Bank returned the transfer: insufficient funds (test scenario)",
                 "events": [{"what": "Bank transfer started", "when": "2026-11-26T09:40:00"}, {"what": "Bank returned the payment", "when": "2026-12-01T08:00:00"}]}
+    if st == "installments":                          # WA right to installments: 1st paid and cleared, 2 to go with rent
+        parts = rules.split(m["deposit"], 3)
+        mi_day = date.fromisoformat(m["move_in"])
+        plan = [{"n": 1, "amount": parts[0], "due": "2026-11-27", "status": "PAID", "paid_at": "2026-11-27T16:20:00"}] + [
+            {"n": i + 1, "amount": parts[i], "due": _add_months(mi_day, i).isoformat(), "status": "DUE"} for i in (1, 2)]
+        return {**base, "choice": "deposit", "method": "bank", "status": "PAID", "paid_at": "2026-11-27T16:20:00", "receipt": "DEP-20447",
+                "payment_id": "ach_sim_seeded", "plan": plan,
+                "events": [{"what": "Chose 3 monthly installments", "when": "2026-11-27T16:18:00"}, {"what": "Installment 1 paid by bank transfer", "when": "2026-11-27T16:20:00"}]}
+    if st == "check_pending":
+        return {**base, "choice": "deposit", "method": "check", "status": "AWAITING_CHECK", "chosen_at": "2026-12-02T12:00:00",
+                "events": [{"what": "Chose to pay by cheque at the leasing office", "when": "2026-12-02T12:00:00"}]}
     if st == "clearing":
         return {**base, "choice": "deposit", "method": "bank", "status": "CLEARING", "paid_at": "2026-12-01T14:41:00", "receipt": "DEP-20461",
                 "clears_on": "2026-12-04", "events": [{"what": "Bank transfer started", "when": "2026-12-01T14:41:00"}]}
     return {**base, "status": "WAITING", "invited": m.get("invited")}
+
+
+def _add_months(d: date, n: int) -> date:
+    y, mo = divmod(d.month - 1 + n, 12)
+    return date(d.year + y, mo + 1, min(d.day, 28))
+
+
+def _cash_code(mid, attempt):
+    import hashlib
+    h = hashlib.sha256(f"{mid}-{attempt}".encode()).hexdigest().upper()
+    return f"{h[:4]}-{h[4:8]}-{h[8:12]}"
 
 
 def _mi_states():
@@ -516,9 +541,17 @@ def mi_view(m, st):
     if status == "CLEARING" and st.get("clears_on") and as_of().isoformat() >= st["clears_on"]:
         status = "PAID"                                # bank transfer cleared
     cfg = _mi_cfg()
+    plan = [dict(x) for x in st.get("plan") or []]
+    for x in plan:                                     # installments clear the same way
+        if x["status"] == "CLEARING" and x.get("clears_on") and as_of().isoformat() >= x["clears_on"]:
+            x["status"] = "PAID"
     ok, cap_note = rules.check_deposit_amount(m["state"], m["rent"], m["deposit"])
     hold, hold_note = rules.holding_model(m["state"])
+    received = round(sum(x["amount"] for x in plan if x["status"] == "PAID"), 2) if plan else (m["deposit"] if status == "PAID" else 0.0)
     return {**{k: v for k, v in m.items() if k != "start"}, **st, "status": status, "lease_months": cfg["lease_months"],
+            "plan": plan or None, "received": received, "due_now": plan[0]["amount"] if plan else m["deposit"],
+            "installments": rules.installment_plan(m["state"], m["deposit"], m["rent"], cfg["lease_months"]),
+            "method_label": METHODS.get(st.get("method"), ""), "cash_network": CASH_NETWORK,
             "state_name": STATE_NAME.get(m["state"], m["state"]), "cap_ok": ok, "cap_note": cap_note,
             "holding": hold, "holding_note": hold_note, "keys_ready": status in ("PAID", "ZERO_ACTIVE"),
             "days_to_move_in": (date.fromisoformat(m["move_in"]) - as_of()).days, "demo_bank": DEMO_BANK,
@@ -560,7 +593,7 @@ def mi_choose(mid, body):
         st.update(choice="deposit", chosen_at=now())
         _mi_save(stt, mid, "Chose to pay a deposit")
     else:
-        for k in ("method", "receipt", "payment_id", "paid_at", "clears_on", "return_reason"):
+        for k in ("method", "receipt", "payment_id", "paid_at", "clears_on", "return_reason", "plan", "code", "code_expires"):
             st.pop(k, None)
         st.update(choice="zero", status="ZERO_ACTIVE", chosen_at=now())
         _mi_save(stt, mid, "Chose zero deposit")
@@ -570,12 +603,12 @@ def mi_choose(mid, body):
 def mi_pay(mid, body):
     m, stt = move_in(mid)
     st = stt[mid]
-    method = body.get("method")
-    if method not in ("bank", "card"):
-        raise ApiError(400, "method must be bank or card")
-    if st["status"] in ("PAID", "CLEARING"):
-        return mi_view(m, st)                          # already paid: never charge twice
-    if st["status"] != "WAITING" and st["status"] != "RETURNED" or st.get("choice") != "deposit":
+    method, split_up = body.get("method"), body.get("plan") == "installments"
+    if method not in METHODS:
+        raise ApiError(400, "method must be bank, card, cash or check")
+    if st["status"] in ("PAID", "CLEARING") + PENDING:
+        return mi_view(m, st)                          # already paid or under way: never charge twice
+    if st["status"] not in ("WAITING", "RETURNED") or st.get("choice") != "deposit":
         raise ApiError(409, "Choose to pay a deposit first")
     ok, why = rules.check_deposit_amount(m["state"], m["rent"], m["deposit"])
     if not ok:
@@ -583,32 +616,102 @@ def mi_pay(mid, body):
     if m["state"] in CHECKLIST_FIRST and not (_insp_db().get(f"{mid}-move_in") or {}).get("locked_at"):
         raise ApiError(409, f"{STATE_NAME.get(m['state'], m['state'])} law requires a signed move-in checklist before a deposit "
                             "is collected. Finish the move-in inspection with the manager first.")
-    attempt = len([e for e in st.get("events", []) if "started" in e["what"] or "Paid" in e["what"]]) + 1
+    plan = None
+    if split_up:
+        ip = rules.installment_plan(m["state"], m["deposit"], m["rent"], _mi_cfg()["lease_months"])
+        if not ip["offered"]:
+            raise ApiError(422, ip["reason"])
+        parts, mi_day = rules.split(m["deposit"], ip["parts"]), date.fromisoformat(m["move_in"])
+        plan = [{"n": 1, "amount": parts[0], "due": as_of().isoformat(), "status": "DUE"}] + [
+            {"n": i + 1, "amount": parts[i], "due": _add_months(mi_day, i).isoformat(), "status": "DUE"} for i in range(1, ip["parts"])]
+    amount = plan[0]["amount"] if plan else m["deposit"]
+    attempt = len([e for e in st.get("events", []) if any(w in e["what"] for w in ("started", "Paid", "code", "cheque"))]) + 1
     receipt = f"DEP-{20460 + int(mid[1:]) % 100}{attempt}"
+    for k in ("code", "code_expires", "return_reason", "clears_on"):
+        st.pop(k, None)
+    st.update(plan=plan, receipt=receipt)
+    what = f" (installment 1 of {len(plan)})" if plan else ""
     if method == "card":
         try:
-            p = payouts.gateway().charge_deposit(f"{mid}-{attempt}", payouts.cents(m["deposit"]))
+            p = payouts.gateway().charge_deposit(f"{mid}-{attempt}", payouts.cents(amount))
         except payouts.PayoutBlocked as e:
             raise ApiError(409, str(e))
         except Exception as e:
             raise ApiError(502, f"Payment provider error: {str(e)[:200]}")
-        st.update(method="card", status="PAID", paid_at=now(), receipt=receipt, payment_id=p["id"], return_reason=None)
-        _mi_save(stt, mid, "Paid by card")
-    else:
+        st.update(method="card", status="PAID", paid_at=now(), payment_id=p["id"])
+        _mi_paid(st, "PAID")
+        _mi_save(stt, mid, "Paid by card" + what)
+    elif method == "bank":
         clears = rules._add_days(as_of(), 3, True)
-        st.update(method="bank", status="CLEARING", paid_at=now(), receipt=receipt, clears_on=clears.isoformat(),
-                  payment_id=f"ach_sim_{mid}_{attempt}", return_reason=None)
-        _mi_save(stt, mid, "Bank transfer started")
+        st.update(method="bank", status="CLEARING", paid_at=now(), clears_on=clears.isoformat(), payment_id=f"ach_sim_{mid}_{attempt}")
+        _mi_paid(st, "CLEARING")
+        _mi_save(stt, mid, "Bank transfer started" + what)
+    elif method == "cash":
+        st.update(method="cash", status="AWAITING_CASH", code=_cash_code(mid, attempt), code_expires=(as_of() + timedelta(days=7)).isoformat())
+        _mi_save(stt, mid, "Cash payment code issued" + what)
+    else:
+        st.update(method="check", status="AWAITING_CHECK")
+        _mi_save(stt, mid, "Chose to pay by cheque at the leasing office" + what)
+    return mi_view(m, stt[mid])
+
+
+def _mi_paid(st, status):
+    """Mark the money now in flight on the first unpaid installment (if any)."""
+    for x in st.get("plan") or []:
+        if x["status"] == "DUE":
+            x.update(status=status, paid_at=st.get("paid_at"), clears_on=st.get("clears_on"), method=st.get("method"))
+            return
+
+
+def mi_cash_paid(mid, body):
+    """The cash network's confirmation (simulated webhook): the resident paid at a store; the network settles to escrow next business day."""
+    m, stt = move_in(mid)
+    st = stt[mid]
+    if st["status"] != "AWAITING_CASH":
+        raise ApiError(409, "No cash payment code is waiting for this move-in")
+    if st.get("code_expires") and as_of().isoformat() > st["code_expires"]:
+        raise ApiError(409, "The payment code expired; the resident needs a new one")
+    clears = rules._add_days(as_of(), 1, True)
+    st.update(status="CLEARING", paid_at=now(), clears_on=clears.isoformat(), payment_id=f"cash_sim_{st['code']}")
+    _mi_paid(st, "CLEARING")
+    _mi_save(stt, mid, f"Cash paid at a store; network settles to escrow {clears.isoformat()}", "cash network")
+    return mi_view(m, stt[mid])
+
+
+def mi_check_received(mid, body):
+    """Staff record a cheque handed in at the office and deposit it to the owner's escrow account (remote deposit)."""
+    role = role_of(body)
+    m, stt = move_in(mid)
+    st = stt[mid]
+    if st["status"] != "AWAITING_CHECK":
+        raise ApiError(409, "This move-in isn't waiting for a cheque")
+    clears = rules._add_days(as_of(), 2, True)
+    st.update(status="CLEARING", paid_at=now(), clears_on=clears.isoformat(), payment_id=f"chk_sim_{mid}")
+    _mi_paid(st, "CLEARING")
+    _mi_save(stt, mid, f"Cheque received at the office and deposited to escrow; clears {clears.isoformat()}", ROLES[role])
+    return mi_view(m, stt[mid])
+
+
+def mi_installment(mid, body):
+    """Demo: collect the next installment with that month's rent (bank transfer, test mode)."""
+    m, stt = move_in(mid)
+    st = stt[mid]
+    nxt = next((x for x in st.get("plan") or [] if x["status"] == "DUE"), None)
+    if not nxt or st["status"] not in ("PAID", "CLEARING"):
+        raise ApiError(409, "No installment is due")
+    nxt.update(status="PAID", paid_at=now(), method="bank")
+    _mi_save(stt, mid, f"Installment {nxt['n']} of {len(st['plan'])} paid with rent")
     return mi_view(m, stt[mid])
 
 
 def mi_change(mid, body):
     m, stt = move_in(mid)
     st = stt[mid]
-    if st["status"] not in ("WAITING", "RETURNED"):
+    if st["status"] not in ("WAITING", "RETURNED") + PENDING:
         raise ApiError(409, "Already settled; contact the leasing office to change")
-    for k in ("choice", "method", "receipt", "payment_id", "paid_at", "clears_on"):
+    for k in ("choice", "method", "receipt", "payment_id", "paid_at", "clears_on", "plan", "code", "code_expires"):
         st.pop(k, None)
+    st["status"] = "WAITING" if st["status"] in PENDING else st["status"]
     _mi_save(stt, mid, "Went back to change the choice")
     return mi_view(m, stt[mid])
 
@@ -723,7 +826,11 @@ def _insp_blocked(rid):
     if v["keys_ready"]:
         return None
     if v["status"] == "CLEARING":
-        return f"The move-in inspection opens when the bank transfer clears (by {v.get('clears_on')})."
+        return f"The move-in inspection opens when the payment clears (by {v.get('clears_on')})."
+    if v["status"] == "AWAITING_CASH":
+        return "The move-in inspection opens once the cash payment is made at a store."
+    if v["status"] == "AWAITING_CHECK":
+        return "The move-in inspection opens once the leasing office receives the cheque and it clears."
     return "Finish the deposit step first. The move-in inspection opens once the deposit is received or zero deposit is active."
 
 
@@ -820,6 +927,7 @@ def insp_action(rid, what, body):
 def payments():
     mi = move_ins()
     money_in = [{"id": m["id"], "resident": m["resident"], "unit": m["unit"], "property": m["property"], "amount": m["deposit"],
+                 "received": m["received"], "plan": m["plan"], "code": m.get("code"),
                  "status": m["status"], "method": m.get("method"), "receipt": m.get("receipt"), "payment_id": m.get("payment_id"),
                  "paid_at": m.get("paid_at"), "clears_on": m.get("clears_on"), "reason": m.get("return_reason"), "move_in": m["move_in"]}
                 for m in mi if m.get("choice") == "deposit" or m["status"] in ("WAITING", "RETURNED")]
@@ -833,9 +941,11 @@ def payments():
                     "deposit": d["deposit"], "refund": d["refund"], "deductions": d["deductions"], "balance_owed": d["balance_owed"],
                     "approved_at": d["approved_at"], "refund_status": p.get("status"), "refund_id": p.get("refund_id"), "refund_error": p.get("error"),
                     "owner": o, "dispute": (d.get("question") or {}).get("status") == "open"})
-    paid_in = sum(x["amount"] for x in money_in if x["status"] == "PAID")
+    paid_in = round(sum(x["received"] for x in money_in), 2)
     return {"money_in": money_in, "fees": fees, "cases": out, "gateway": _gw_name(), "as_of": as_of().isoformat(),
-            "totals": {"collected": paid_in, "clearing": sum(x["amount"] for x in money_in if x["status"] == "CLEARING"),
+            "totals": {"collected": paid_in, "clearing": round(sum(next((p["amount"] for p in x["plan"] if p["status"] == "CLEARING"), 0) if x["plan"]
+                                                                  else x["amount"] for x in money_in if x["status"] == "CLEARING"), 2),
+                       "to_come": round(sum(p["amount"] for x in money_in for p in (x["plan"] or []) if p["status"] == "DUE"), 2),
                        "refunded": sum(x["refund"] or 0 for x in out if x["refund_status"] in ("REFUNDED", "REFUND_PENDING")),
                        "owner_paid": sum((x["owner"].get("paid") or {}).get("amount", 0) for x in out) / 100,
                        "on_hold": sum(min(x["deductions"] or 0, x["deposit"]) for x in out if x["dispute"] and not x["owner"].get("paid"))}}
@@ -854,7 +964,7 @@ def dashboard():
             "bank_gap": round(sum(float(b["difference"] or 0) for b in bank), 2), "held": held,
             "move_ins": move_ins(),
             "kpi": {"move_ins": sum(0 <= m["days_to_move_in"] <= 30 for m in move_ins()),
-                    "unpaid": sum(m["status"] in ("WAITING", "RETURNED") and m.get("choice") != "zero" for m in move_ins()),
+                    "unpaid": sum(m["status"] in ("WAITING", "RETURNED") + PENDING and m.get("choice") != "zero" for m in move_ins()),
                     "open": sum(s["stage"] not in ("SETTLED", "ESCALATED", "REFUND_SENT") for s in cs),
                     "due7": sum(s["days_left"] is not None and 0 <= s["days_left"] <= 7 and s["stage"] in ("DRAFT", "NEEDS_FIX", "SENT_BACK", "SUBMITTED") for s in cs),
                     "overdue": sum(s["stage"] == "OVERDUE" for s in cs),
@@ -887,7 +997,8 @@ ACTIONS = {"check": act_check, "save": lambda c, b: act_save(c, b, False), "subm
            "approve": act_approve, "send-back": act_send_back, "escalate": act_escalate, "refund": act_refund,
            "owner-payout": act_owner, "question": act_question, "resolve": act_resolve, "forwarding": act_forwarding}
 
-MI_ACTIONS = {"choose": mi_choose, "pay": mi_pay, "change": mi_change, "remind": mi_remind}
+MI_ACTIONS = {"choose": mi_choose, "pay": mi_pay, "change": mi_change, "remind": mi_remind,
+              "cash-paid": mi_cash_paid, "check-received": mi_check_received, "installment": mi_installment}
 
 
 # ------------------------------------------------------------------ HTTP

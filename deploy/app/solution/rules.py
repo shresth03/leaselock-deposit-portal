@@ -123,6 +123,36 @@ def holding_model(state: str) -> tuple[str, str]:
     return "OWNER_ESCROW_PARTNER_BANK", f"{state} has no holding rule; owner escrow for one model everywhere"
 
 
+# Tenant installment rights for the deposit. Only rules confirmed from the statute text are enforced.
+# WA RCW 59.18.610: on written request, deposits + nonrefundable fees + last month's rent in 3 equal
+# consecutive monthly installments (2 if the term is under 3 months), due with rent, no fee or interest.
+# Not required when deposits + fees are 25% or less of the first month's rent and no last month's rent is due.
+INSTALLMENT_LAW = {"WA": "RCW 59.18.610"}
+# Local rules reported but not confirmed from the code text (Philadelphia, Cincinnati): not enforced.
+
+
+def installment_plan(state: str, deposit: float, rent: float, lease_months: int) -> dict:
+    """How a deposit may be split. Elsewhere the property offers the same 3-part plan as a policy."""
+    law = INSTALLMENT_LAW.get(state)
+    if law:
+        if deposit <= 0.25 * rent:
+            return {"offered": False, "required": False, "parts": 1,
+                    "reason": f"{state}: installments not required when the deposit is 25% of rent or less ({law})"}
+        parts = 3 if lease_months >= 3 else 2
+        return {"offered": True, "required": True, "parts": parts,
+                "reason": f"{state} law gives you the right to pay in {parts} monthly installments, with no fee or interest ({law})"}
+    return {"offered": True, "required": False, "parts": 3,
+            "reason": f"Offered by the property (not required by {state} law); no fee or interest"}
+
+
+def split(amount: float, parts: int) -> list[float]:
+    cents = round(amount * 100)
+    base = cents // parts
+    out = [base] * parts
+    out[0] += cents - base * parts                        # the remainder goes on the first installment
+    return [c / 100 for c in out]
+
+
 def _add_days(start: date, n: int, business: bool) -> date:
     if not business:
         return start + timedelta(days=n)
