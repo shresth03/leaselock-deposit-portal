@@ -549,7 +549,7 @@ def mi_view(m, st):
     hold, hold_note = rules.holding_model(m["state"])
     received = round(sum(x["amount"] for x in plan if x["status"] == "PAID"), 2) if plan else (m["deposit"] if status == "PAID" else 0.0)
     return {**{k: v for k, v in m.items() if k != "start"}, **st, "status": status, "lease_months": cfg["lease_months"],
-            "plan": plan or None, "received": received, "due_now": plan[0]["amount"] if plan else m["deposit"],
+            "plan": plan or None, "received": received, "held": received, "due_now": plan[0]["amount"] if plan else m["deposit"],
             "installments": rules.installment_plan(m["state"], m["deposit"], m["rent"], cfg["lease_months"]),
             "method_label": METHODS.get(st.get("method"), ""), "cash_network": CASH_NETWORK,
             "state_name": STATE_NAME.get(m["state"], m["state"]), "cap_ok": ok, "cap_note": cap_note,
@@ -892,8 +892,10 @@ def insp_action(rid, what, body):
     if what == "note":
         return insp.set_note(rid, _room(body), party, body.get("note"))
     if what == "sign":
-        r = insp.sign(rid, party)
-        audit(rid.split("-")[0], f"Inspection signed ({rid.split('-', 1)[1].replace('_', '-')})", insp.PARTIES.get(party, party))
+        skip = bool(body.get("skip_photos"))
+        r = insp.sign(rid, party, skip, body.get("reason", ""))
+        what_ = "Inspection signed without full photos" if skip and (r.get("skipped") or {}).get(party) else "Inspection signed"
+        audit(rid.split("-")[0], f"{what_} ({rid.split('-', 1)[1].replace('_', '-')})", insp.PARTIES.get(party, party))
         return r
     if what == "finding":
         if party != "pm":
@@ -929,7 +931,8 @@ def payments():
     money_in = [{"id": m["id"], "resident": m["resident"], "unit": m["unit"], "property": m["property"], "amount": m["deposit"],
                  "received": m["received"], "plan": m["plan"], "code": m.get("code"),
                  "status": m["status"], "method": m.get("method"), "receipt": m.get("receipt"), "payment_id": m.get("payment_id"),
-                 "paid_at": m.get("paid_at"), "clears_on": m.get("clears_on"), "reason": m.get("return_reason"), "move_in": m["move_in"]}
+                 "paid_at": m.get("paid_at"), "clears_on": m.get("clears_on"), "reason": m.get("return_reason"), "move_in": m["move_in"],
+                 "held": m["held"]}
                 for m in mi if m.get("choice") == "deposit" or m["status"] in ("WAITING", "RETURNED")]
     fees = [{"id": m["id"], "resident": m["resident"], "unit": m["unit"], "property": m["property"], "fee": m["zero_fee"]}
             for m in mi if m.get("choice") == "zero"]
@@ -960,7 +963,14 @@ def dashboard():
         reconcile.main()
     bank = list(csv.DictReader(open(DATA / "reconciliation_exceptions.csv")))
     held = sum(float(r["deposit_amount"]) for r in csv.DictReader(open(DATA / "deposits.csv")) if r.get("status", "ACTIVE") != "CLOSED")
+    import collections
+    hbs = collections.defaultdict(float)
+    for r in csv.DictReader(open(DATA / "deposits.csv")):
+        if r.get("status") == "HELD":
+            hbs[r["state"]] += float(r["deposit_amount"])
     return {"today": as_of().isoformat(), "cases": cs, "bank_exceptions": len(bank),
+            "held_by_state": [{"state": k, "name": STATE_NAME.get(k, k), "held": round(v, 2)} for k, v in sorted(hbs.items(), key=lambda x: -x[1])],
+            "bank_by_type": dict(collections.Counter(b["type"] for b in bank)),
             "bank_gap": round(sum(float(b["difference"] or 0) for b in bank), 2), "held": held,
             "move_ins": move_ins(),
             "kpi": {"move_ins": sum(0 <= m["days_to_move_in"] <= 30 for m in move_ins()),
@@ -1167,6 +1177,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, leaselock())
             if p == "/api/payments":
                 return self._send(200, payments())
+            if p == "/api/agents":
+                import agents
+                return self._send(200, agents.overview(sys.modules[__name__]))
+            m = re.fullmatch(r"/api/agents/([a-z_]+)", p)
+            if m:
+                import agents
+                return self._send(200, agents.run(m.group(1), sys.modules[__name__]))
             if p == "/api/inspections":
                 return self._send(200, insp_list())
             m = re.fullmatch(r"/api/inspection/" + RID, p)
@@ -1263,6 +1280,9 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 if p == "/api/reset":
                     return self._send(200, reset())
+                if p == "/api/chat":
+                    import assistant
+                    return self._send(200, assistant.answer(sys.modules[__name__], body))
                 if p == "/api/demo-date":
                     v = body.get("date")
                     try:
